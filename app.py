@@ -991,27 +991,46 @@ def limpar_aba(xls, nome_aba):
             vistos[c] = 1
         nomes.append(c)
 
-   
-df.columns = nomes
-df = df.dropna(how="all").reset_index(drop=True)
+    df.columns = nomes
+    df = df.dropna(how="all").reset_index(drop=True)
 
-# CORREÇÃO: identifica o custo unitário na aba COMPRAS
-if aba == "COMPRAS":
-    if "CUSTO UNITÁRIO" not in df.columns:
-        if "COLUNA1" in df.columns:
-            df = df.rename(columns={
-                "COLUNA1": "CUSTO UNITÁRIO"
-            })
+    # --------------------------------------------------
+    # COMPATIBILIDADE COM A ABA COMPRAS
+    # Na planilha TESTE.xlsx, a coluna chamada "Coluna1" contém
+    # o custo unitário (ex.: quantidade 9 x custo 25 = total 225).
+    # O restante do aplicativo utiliza o nome padronizado
+    # "CUSTO UNITÁRIO". Fazemos a conversão aqui para que todas
+    # as telas e o cálculo FIFO recebam a coluna esperada.
+    # --------------------------------------------------
+    if aba == "COMPRAS" and "CUSTO UNITÁRIO" not in df.columns:
+        aliases_custo_unitario = [
+            "COLUNA1",
+            "COLUNA_1",
+            "CUSTO UNITARIO",
+            "VALOR UNITÁRIO",
+            "VALOR UNITARIO",
+            "PREÇO UNITÁRIO",
+            "PRECO UNITARIO",
+            "CUSTO UNIT",
+        ]
 
+        coluna_custo = next(
+            (col for col in aliases_custo_unitario if col in df.columns),
+            None,
+        )
+
+        if coluna_custo is not None:
+            df = df.rename(columns={coluna_custo: "CUSTO UNITÁRIO"})
         elif "CUSTO TOTAL" in df.columns and "QUANTIDADE" in df.columns:
-            qtd = pd.to_numeric(df["QUANTIDADE"], errors="coerce")
-            total = df["CUSTO TOTAL"].apply(parse_money)
-            df["CUSTO UNITÁRIO"] = (
-                total / qtd.replace(0, pd.NA)
+            quantidade = pd.to_numeric(
+                df["QUANTIDADE"].apply(parse_money), errors="coerce"
             )
+            custo_total = df["CUSTO TOTAL"].apply(parse_money)
+            df["CUSTO UNITÁRIO"] = (
+                custo_total / quantidade.where(quantidade != 0)
+            ).fillna(0.0)
 
-return df
-
+    return df
 
 
 @st.cache_data
