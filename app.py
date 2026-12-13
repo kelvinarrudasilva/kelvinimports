@@ -991,9 +991,27 @@ def limpar_aba(xls, nome_aba):
             vistos[c] = 1
         nomes.append(c)
 
-    df.columns = nomes
-    df = df.dropna(how="all").reset_index(drop=True)
-    return df
+   
+df.columns = nomes
+df = df.dropna(how="all").reset_index(drop=True)
+
+# CORREÇÃO: identifica o custo unitário na aba COMPRAS
+if aba == "COMPRAS":
+    if "CUSTO UNITÁRIO" not in df.columns:
+        if "COLUNA1" in df.columns:
+            df = df.rename(columns={
+                "COLUNA1": "CUSTO UNITÁRIO"
+            })
+
+        elif "CUSTO TOTAL" in df.columns and "QUANTIDADE" in df.columns:
+            qtd = pd.to_numeric(df["QUANTIDADE"], errors="coerce")
+            total = df["CUSTO TOTAL"].apply(parse_money)
+            df["CUSTO UNITÁRIO"] = (
+                total / qtd.replace(0, pd.NA)
+            )
+
+return df
+
 
 
 @st.cache_data
