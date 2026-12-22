@@ -300,10 +300,180 @@ div[data-baseweb="notification"] p,div[data-baseweb="notification"] span{color:v
   .top-title{font-size:19px;}
 }
 @media(prefers-reduced-motion:reduce){*{scroll-behavior:auto!important;transition:none!important;}}
+
+/* CAMADA FINAL — compatibilidade Streamlit/BaseWeb, inclusive com tema claro
+   ativo no navegador. Atinge todos os níveis das caixas de seleção. */
+html body .stApp, html body [data-testid="stAppViewContainer"] {
+  color-scheme:dark;
+  --primary-color:#72C7FF;
+  --background-color:#0B1019;
+  --secondary-background-color:#141D2B;
+  --text-color:#F4F7FC;
+}
+/* Selectbox: as versões do Streamlit usam diferentes DIVs internos para o valor,
+   a caixa de controle e o ícone. Cor e fundo são definidos em cada nível. */
+html body :is([data-testid="stSelectbox"],.stSelectbox) {
+  color:#F4F7FC!important;
+  color-scheme:dark!important;
+}
+html body :is([data-testid="stSelectbox"],.stSelectbox) :is(div,span,p,label,input,select,option,svg,path) {
+  color:#F4F7FC!important;
+  border-color:#43536A!important;
+}
+html body :is([data-testid="stSelectbox"],.stSelectbox) :is([data-baseweb="select"],[data-baseweb="base-input"],[role="combobox"],select),
+html body [data-baseweb="select"],
+html body :is([data-testid="stSelectbox"],.stSelectbox) > div:not([data-testid="stWidgetLabel"]):not(label) {
+  background:#101824!important;
+  background-color:#101824!important;
+  color:#F4F7FC!important;
+  border-color:#43536A!important;
+  border-radius:8px!important;
+  color-scheme:dark!important;
+}
+html body [data-baseweb="select"] :is(div,span,input,button,select,option),
+html body :is([data-testid="stSelectbox"],.stSelectbox) > div:not([data-testid="stWidgetLabel"]) :is(div,span),
+html body :is([data-testid="stSelectbox"],.stSelectbox) [role="combobox"] :is(div,span,input,button) {
+  background:#101824!important;
+  background-color:#101824!important;
+  color:#F4F7FC!important;
+  border-color:#43536A!important;
+  -webkit-text-fill-color:#F4F7FC!important;
+}
+html body [data-baseweb="select"] input,
+html body :is([data-testid="stSelectbox"],.stSelectbox) [role="combobox"] input {
+  background:transparent!important;color:#F4F7FC!important;
+}
+html body :is([data-testid="stSelectbox"],.stSelectbox) :is(svg,path),
+html body [data-baseweb="select"] :is(svg,path) {
+  color:#F4F7FC!important;
+  fill:currentColor!important;
+  opacity:1!important;
+}
+html body :is([data-testid="stSelectbox"],.stSelectbox) [data-testid="stWidgetLabel"],
+html body :is([data-testid="stSelectbox"],.stSelectbox) label {
+  background:transparent!important;color:#F4F7FC!important;
+}
+html body :is([data-testid="stSelectbox"],.stSelectbox) [data-baseweb="select"]:focus-within {
+  outline:2px solid #72C7FF!important;outline-offset:-2px;
+}
+/* Menus suspensos são renderizados em um portal fora do Selectbox. */
+html body :is([data-baseweb="popover"],[data-baseweb="menu"],[data-testid="stSelectboxVirtualDropdown"],[role="listbox"],[role="menu"]) {
+  background:#141D2B!important;
+  background-color:#141D2B!important;
+  color:#F4F7FC!important;
+  border-color:#43536A!important;
+  color-scheme:dark!important;
+}
+html body :is([data-baseweb="popover"],[data-baseweb="menu"],[data-testid="stSelectboxVirtualDropdown"],[role="listbox"],[role="menu"]) :is(div,span,p,ul,li,button,a,input,svg,path) {
+  background-color:transparent!important;color:#F4F7FC!important;
+  border-color:#43536A!important;opacity:1!important;
+}
+html body :is([role="option"],[role="menuitem"],[data-baseweb="menu"] li) {
+  background:#141D2B!important;color:#F4F7FC!important;
+}
+html body :is([role="option"],[role="menuitem"],[data-baseweb="menu"] li):is(:hover,:focus,[aria-selected="true"],[aria-current="true"]) {
+  background:#263B53!important;color:#FFFFFF!important;
+}
+html body :is([role="option"],[role="menuitem"]) * {
+  background-color:transparent!important;color:#F4F7FC!important;
+}
+/* Controles restantes: nenhum fundo claro herdado. */
+html body :is([data-testid="stTextInput"],[data-testid="stNumberInput"],.stTextInput,.stNumberInput) :is(input,textarea,button,[data-baseweb="input"],[data-baseweb="base-input"]) {
+  background:#101824!important;color:#F4F7FC!important;border-color:#43536A!important;
+  -webkit-text-fill-color:#F4F7FC!important;
+}
+html body :is([data-testid="stSlider"],[data-testid="stCheckbox"],[data-testid="stRadio"]) :is(label,p,span,div,svg) {color:#F4F7FC!important;}
+html body :is([data-testid="stCheckbox"],[data-testid="stRadio"]) [data-baseweb="checkbox"] {
+  color:#F4F7FC!important;color-scheme:dark!important;
+}
+html body [data-testid="stSlider"] :is([data-testid="stTickBarMin"],[data-testid="stTickBarMax"],[data-testid="stThumbValue"]) {color:#D5E3F5!important;}
+html body :is([data-testid="stTooltipContent"],[role="tooltip"],[data-baseweb="tooltip"]),
+html body :is([data-testid="stTooltipContent"],[role="tooltip"],[data-baseweb="tooltip"]) :is(div,p,span) {
+  background:#1A2C40!important;color:#F4F7FC!important;border-color:#43536A!important;
+}
+html body :is([data-testid="stExpander"],[data-testid="stExpanderDetails"]) :is(details,summary) {
+  background:#141D2B!important;color:#F4F7FC!important;border-color:#43536A!important;
+}
+html body :is([data-testid="stAlert"],[data-testid="stAlertContainer"],[data-baseweb="notification"],[role="alert"]) {
+  color-scheme:dark;
+}
+html body :is([data-testid="stAlert"],[data-testid="stAlertContainer"],[data-baseweb="notification"]),
+html body :is([data-testid="stAlert"],[data-testid="stAlertContainer"],[data-baseweb="notification"]) :is(div,p,span) {
+  background:#1A2C40!important;color:#F4F7FC!important;border-color:#405A77!important;
+}
+/* Avisos e legendas próprios: não dependem do componente nativo nem do tema. */
+.ki-notice {
+  display:flex;flex-wrap:wrap;align-items:baseline;gap:8px 10px;width:100%;max-width:100%;
+  box-sizing:border-box;margin:4px 0;padding:15px 16px;border:1px solid #405A77;
+  border-radius:9px;line-height:1.6;font-size:14px;overflow-wrap:anywhere;
+}
+.ki-notice-label {font-weight:800;white-space:nowrap;letter-spacing:.005em;}
+.ki-notice-message {flex:1 1 180px;min-width:0;}
+.ki-caption {font-size:12.5px;line-height:1.6;margin:3px 0 6px;overflow-wrap:anywhere;}
+html body .ki-notice :is(span,div),html body .ki-caption {background-color:transparent!important;}
+/* Texto de todas as legendas, incluindo versões antigas e novas do Streamlit. */
+html body :is([data-testid="stCaptionContainer"],[data-testid="stCaption"],.stCaption) :is(p,div,span) {
+  color:#B9C6D7!important;
+}
+html body .compact-grid thead th,html body .compact-grid td {
+  border-left-color:#344359!important;border-right-color:#344359!important;
+}
+html body .compact-grid :is(th,td) {color:#F4F7FC;}
+html body .compact-grid .negative {color:#FFA5AD!important;}
+html body .compact-grid .positive {color:#7DE6B5!important;}
+html body .compact-grid .muted {color:#B9C6D7!important;}
+@media(max-width:540px){
+  .ki-notice{padding:11px 12px;gap:3px 8px;font-size:13px;}
+  .ki-notice-message{flex-basis:100%;}
+  .ki-caption{font-size:12px;}
+}
+
 </style>
 """
 
 st.markdown(GLOBAL_CSS, unsafe_allow_html=True)
+
+
+# Avisos completamente independentes da paleta nativa do Streamlit.
+# Texto escapado: dados da planilha nunca são interpretados como HTML.
+_NOTICE_COLORS = {
+    "warning": ("Atenção", "#352819", "#C08B46", "#FFD18A", "#FFF4DD"),
+    "error": ("Erro", "#3B222B", "#B65F6C", "#FFADB6", "#FFE9ED"),
+    "info": ("Informação", "#192C42", "#577FAB", "#ABD7FF", "#EDF6FF"),
+    "success": ("Tudo certo", "#18362C", "#519477", "#9DEFC2", "#E8FFF2"),
+}
+
+def _ui_notice(message, kind):
+    title, bg, border, accent, foreground = _NOTICE_COLORS[kind]
+    role = "alert" if kind in ("warning", "error") else "status"
+    content = html.escape(str(message)).replace("\n", "<br>")
+    st.markdown(
+        f'<div class="ki-notice ki-notice-{kind}" role="{role}" '
+        f'style="background:{bg}!important;color:{foreground}!important;border-color:{border}!important;">'
+        f'<span class="ki-notice-label" style="color:{accent}!important;">{title}</span>'
+        f'<span class="ki-notice-message" style="color:{foreground}!important;">{content}</span></div>',
+        unsafe_allow_html=True,
+    )
+
+def ui_warning(message):
+    _ui_notice(message, "warning")
+
+def ui_error(message):
+    _ui_notice(message, "error")
+
+def ui_info(message):
+    _ui_notice(message, "info")
+
+def ui_success(message):
+    _ui_notice(message, "success")
+
+def ui_caption(message):
+    st.markdown(
+        '<div class="ki-caption" style="color:#B9C6D7!important;">'
+        + html.escape(str(message)).replace("\n", "<br>") + "</div>",
+        unsafe_allow_html=True,
+    )
+
 
 st.markdown(
     """
@@ -622,7 +792,7 @@ def _ler_aba(xls, nome_aba):
     alvo = _chave_cabecalho(nome_aba)
     nome_real = next((n for n in xls.sheet_names if _chave_cabecalho(n) == alvo), None)
     if nome_real is None:
-        st.error(f"Não encontrei a aba {nome_aba}. Abas disponíveis: {', '.join(xls.sheet_names)}.")
+        ui_error(f"Não encontrei a aba {nome_aba}. Abas disponíveis: {', '.join(xls.sheet_names)}.")
         st.stop()
     return pd.read_excel(xls, sheet_name=nome_real, header=None)
 
@@ -637,7 +807,7 @@ def limpar_aba(xls, nome_aba):
             if aba == "COMPRAS" else
             "PRODUTO, STATUS, QTD./QUANTIDADE e VALOR TOTAL ou VALOR UNIT."
         )
-        st.error(f"Não encontrei o cabeçalho da aba {nome_aba}. Campos esperados: {esperado}.")
+        ui_error(f"Não encontrei o cabeçalho da aba {nome_aba}. Campos esperados: {esperado}.")
         st.stop()
 
     cabecalho = [_canonizar_cabecalho(c, aba) for c in df_raw.iloc[linha_header].tolist()]
@@ -669,7 +839,7 @@ def limpar_aba(xls, nome_aba):
             colunas[nome] = serie
     df = pd.DataFrame(colunas).dropna(how="all")
     if "DATA" not in df.columns:
-        st.error(f"A aba {nome_aba} não contém uma coluna de DATA identificável.")
+        ui_error(f"A aba {nome_aba} não contém uma coluna de DATA identificável.")
         st.stop()
 
     # Linhas decorativas, linhas reservadas e anotações sem produto não são
@@ -718,7 +888,7 @@ def limpar_aba(xls, nome_aba):
 
     if invalidas.any():
         linhas = ", ".join(str(int(i) + 1) for i in df.index[invalidas][:8])
-        st.warning(
+        ui_warning(
             f"{nome_aba}: {int(invalidas.sum())} lançamento(s) incompleto(s) "
             f"não entraram no cálculo. Confira a(s) linha(s) {linhas} da planilha."
         )
@@ -749,7 +919,7 @@ def carregar_dados(fonte=URL_PLANILHA, incluir_catalogo=False):
     try:
         xls = pd.ExcelFile(fonte, engine="openpyxl")
     except Exception:
-        st.error("Não foi possível abrir a planilha. Confira o acesso ao Google Planilhas e à exportação XLSX.")
+        ui_error("Não foi possível abrir a planilha. Confira o acesso ao Google Planilhas e à exportação XLSX.")
         st.stop()
     with xls:
         df_compras = limpar_aba(xls, "COMPRAS")
@@ -777,13 +947,13 @@ def calcular_fifo(df_compras_raw: pd.DataFrame, df_vendas_raw: pd.DataFrame):
     faltando_vendas = [c for c in cols_vendas_obrig if c not in vendas.columns]
 
     if faltando_compras:
-        st.error(
+        ui_error(
             f"Aba COMPRAS após limpeza ainda está sem colunas: {faltando_compras}. "
             f"Colunas atuais: {list(compras.columns)}"
         )
         st.stop()
     if faltando_vendas:
-        st.error(
+        ui_error(
             f"Aba VENDAS após limpeza ainda está sem colunas: {faltando_vendas}. "
             f"Colunas atuais: {list(vendas.columns)}"
         )
@@ -791,7 +961,7 @@ def calcular_fifo(df_compras_raw: pd.DataFrame, df_vendas_raw: pd.DataFrame):
 
     compras = compras[compras["STATUS"].astype(str).str.upper() == "ENTREGUE"].copy()
     if compras.empty:
-        st.warning("Nenhuma compra com STATUS = ENTREGUE encontrada.")
+        ui_warning("Nenhuma compra com STATUS = ENTREGUE encontrada.")
         return pd.DataFrame(), pd.DataFrame()
 
     compras["DATA"] = pd.to_datetime(compras["DATA"], errors="coerce", dayfirst=True)
@@ -811,14 +981,14 @@ def calcular_fifo(df_compras_raw: pd.DataFrame, df_vendas_raw: pd.DataFrame):
     ].copy()
 
     if compras.empty:
-        st.warning("Todas as linhas de COMPRAS ficaram inválidas após o filtro de custo.")
+        ui_warning("Todas as linhas de COMPRAS ficaram inválidas após o filtro de custo.")
         return pd.DataFrame(), pd.DataFrame()
 
     vendas["QTD"] = vendas["QTD"].apply(parse_money).astype(float)
     vendas["VALOR TOTAL"] = vendas["VALOR TOTAL"].apply(parse_money).astype(float)
 
     if vendas.empty:
-        st.warning("Nenhuma venda válida encontrada para calcular o FIFO.")
+        ui_warning("Nenhuma venda válida encontrada para calcular o FIFO.")
         return pd.DataFrame(), pd.DataFrame()
 
     estoque = {}
@@ -1003,7 +1173,7 @@ with col_btn:
         st.rerun()
 
 if df_fifo.empty:
-    st.warning("Não foi possível calcular FIFO (sem vendas ou sem compras ENTREGUE válidas).")
+    ui_warning("Não foi possível calcular FIFO (sem vendas ou sem compras ENTREGUE válidas).")
     st.stop()
 
 # -----------------------------
@@ -1038,17 +1208,38 @@ def _render_compact_table(rows, headers):
 </div>
 '''
 
-def dataframe_dark(df, **kwargs):
-    """Tema explícito também nas células nativas; cabeçalho usa tema do Streamlit."""
-    if isinstance(df, pd.DataFrame):
-        try:
-            df = df.style.apply(lambda row: [
-                "background-color: #141D2B; color: #F4F7FC;" for _ in row
-            ], axis=1)
-        except ImportError:
-            # Jinja2 é opcional no pandas. O tema nativo continua disponível.
-            pass
-    return st.dataframe(df, **kwargs)
+def dataframe_dark(df, *, table_key, **kwargs):
+    """Tabela de histórico/resumo 100% escura, sem canvas do tema do Streamlit.
+    Mantém os dados, ajuste de ordem e exportação, e rolagem no celular."""
+    if not isinstance(df, pd.DataFrame) or df.empty:
+        ui_info("Nenhum registro para exibir.")
+        return
+    view = df.copy()
+    with st.expander("Ordenar ou exportar tabela", expanded=False):
+        opcoes = ["Ordem original"] + list(view.columns)
+        coluna = st.selectbox("Ordenar por", opcoes, key=table_key + "_sort")
+        if coluna != "Ordem original":
+            crescente = st.selectbox("Direção", ["Crescente", "Decrescente"], key=table_key + "_dir") == "Crescente"
+            # Datas e valores já formatados em pt-BR recebem chave numérica adequada.
+            def chave(serie):
+                if pd.api.types.is_numeric_dtype(serie) or pd.api.types.is_datetime64_any_dtype(serie):
+                    return serie
+                texto = serie.astype(str).str.strip()
+                moeda = texto.str.match(r"^-?\s*R\$").all()
+                if moeda:
+                    return texto.map(parse_money)
+                if texto.str.match(r"^\d{2}/\d{2}/\d{4}").all():
+                    return pd.to_datetime(texto.str[:10], format="%d/%m/%Y", errors="coerce")
+                return texto.str.casefold()
+            view = view.sort_values(coluna, ascending=crescente, kind="stable", key=chave)
+        st.download_button(
+            "Baixar tabela em CSV", data=csv_loja(view),
+            file_name=f"kelvin_{table_key}.csv", mime="text/csv", key=table_key + "_csv",
+        )
+    rows = []
+    for registro in view.itertuples(index=False, name=None):
+        rows.append("<tr>" + "".join(_td(_safe(v)) for v in registro) + "</tr>")
+    st.markdown(_render_compact_table(rows, [_safe(c) for c in view.columns]), unsafe_allow_html=True)
 
 
 def _td(txt, cls=""):
@@ -1976,7 +2167,7 @@ def render_product_details(prod_sel, busca_produto, todos_produtos, df_fifo, df_
         relacionados = relacionados[relacionados["PRODUTO"] != prod_sel].head(5)
         if not relacionados.empty:
             sugestoes = " • ".join([label_produto_busca(p, estoque_atual_map) for p in relacionados["PRODUTO"].tolist()])
-            st.caption(f"Talvez você também esteja procurando: {sugestoes}")
+            ui_caption(f"Talvez você também esteja procurando: {sugestoes}")
 
     cA, cB, cC = st.columns(3)
     with cA:
@@ -2049,7 +2240,7 @@ def render_product_details(prod_sel, busca_produto, todos_produtos, df_fifo, df_
         )
 
     with st.expander("Simulador de preço de venda", expanded=False):
-        st.caption("Simule um preço unitário a partir do custo e da margem desejada. Não altera seus lançamentos.")
+        ui_caption("Simule um preço unitário a partir do custo e da margem desejada. Não altera seus lançamentos.")
         p1,p2,p3 = st.columns(3)
         chave_prod = str(prod_sel)
         with p1:
@@ -2060,7 +2251,7 @@ def render_product_details(prod_sel, busca_produto, todos_produtos, df_fifo, df_
             taxa_sim = st.number_input("Taxa variável da venda (%)", min_value=0.0, max_value=95.0, value=0.0, step=0.5, key="sim_taxa_"+chave_prod)
         calculo = simular_preco(custo_sim,margem_sim,taxa_sim)
         if calculo is None:
-            st.info("Informe um custo maior que zero e mantenha margem + taxa abaixo de 100%.")
+            ui_info("Informe um custo maior que zero e mantenha margem + taxa abaixo de 100%.")
         else:
             render_kpis([
                 ("Preço sugerido",format_reais(calculo["preco"]),"Preço arredondado para cima aos centavos","primary"),
@@ -2111,10 +2302,10 @@ def render_product_details(prod_sel, busca_produto, todos_produtos, df_fifo, df_
 
         dataframe_dark(
             vendas_prod_hist.sort_values("DATA_ORD", ascending=False)[cols_hist].head(30),
-            use_container_width=True,
+            table_key="historico_vendas_produto",
         )
     else:
-        st.info("Sem histórico de vendas para esse produto.")
+        ui_info("Sem histórico de vendas para esse produto.")
 
     st.markdown("---")
     st.markdown("#### 🧾 Histórico de compras (ENTREGUE)")
@@ -2133,7 +2324,7 @@ def render_product_details(prod_sel, busca_produto, todos_produtos, df_fifo, df_
         ].copy()
 
     if compras_prod.empty:
-        st.info("Nenhuma compra ENTREGUE registrada para esse produto.")
+        ui_info("Nenhuma compra ENTREGUE registrada para esse produto.")
     else:
         if "DATA" in compras_prod.columns:
             compras_prod["DATA"] = pd.to_datetime(
@@ -2179,7 +2370,7 @@ def render_product_details(prod_sel, busca_produto, todos_produtos, df_fifo, df_
                     "CUSTO_TOTAL_FMT": "Custo total",
                 }
             ).head(40),
-            use_container_width=True,
+            table_key="historico_compras_produto",
         )
 
     st.markdown("---")
@@ -2371,7 +2562,7 @@ def render_inventario(df_compras, df_vendas, df_estoque, df_lotes_fifo, catalogo
         limite = st.number_input("Estoque baixo até", min_value=1, max_value=30, value=3, step=1, key="inventario_limite")
     base = montar_inventario(df_compras,df_vendas,df_estoque,df_lotes_fifo,catalogo,limite)
     if base.empty:
-        st.info("Ainda não há produtos no catálogo ou nos lançamentos.")
+        ui_info("Ainda não há produtos no catálogo ou nos lançamentos.")
         return
     neg = int(base["SITUACAO"].eq("Saldo negativo").sum())
     div = int(base["SITUACAO"].eq("Divergência FIFO").sum())
@@ -2384,20 +2575,20 @@ def render_inventario(df_compras, df_vendas, df_estoque, df_lotes_fifo, catalogo
         ("Conferir saldo",numero_br(neg+div),f"{neg} negativos · {div} divergências", "danger" if neg+div else ""),
     ])
     if neg+div:
-        st.warning(f"{neg} produto(s) com saldo negativo e {div} divergência(s) entre lançamentos e FIFO. Confira as entradas e saídas na planilha; nenhum saldo foi corrigido automaticamente.")
+        ui_warning(f"{neg} produto(s) com saldo negativo e {div} divergência(s) entre lançamentos e FIFO. Confira as entradas e saídas na planilha; nenhum saldo foi corrigido automaticamente.")
     view = base.copy()
     if busca.strip():
         termo = normalize_name(busca)
         view = view.loc[view["PRODUTO"].map(lambda p: termo in normalize_name(p))]
     if filtro != "Todos":
         view = view.loc[view["SITUACAO"].eq(filtro)]
-    st.caption(f"{len(view)} de {len(base)} produtos · {zerados} sem estoque no catálogo · saldo de registros = compras ENTREGUES − vendas.")
+    ui_caption(f"{len(view)} de {len(base)} produtos · {zerados} sem estoque no catálogo · saldo de registros = compras ENTREGUES − vendas.")
     ordem = st.selectbox("Ordenar por", ["Prioridade de conferência","Maior valor em estoque","Nome do produto","Maior saldo FIFO"], key="inventario_ordem")
     if ordem != "Prioridade de conferência":
         col, asc = {"Maior valor em estoque":("VALOR_FIFO",False),"Nome do produto":("PRODUTO",True),"Maior saldo FIFO":("SALDO_FIFO",False)}[ordem]
         view = view.sort_values([col,"PRODUTO"] if col!="PRODUTO" else [col],ascending=[asc,True] if col!="PRODUTO" else [asc],kind="stable")
     if view.empty:
-        st.info("Não há produtos com os filtros selecionados.")
+        ui_info("Não há produtos com os filtros selecionados.")
         return
     x,y = st.columns([1,2])
     with x:
@@ -2419,7 +2610,7 @@ def render_inventario(df_compras, df_vendas, df_estoque, df_lotes_fifo, catalogo
             +_td(dias,"muted")+_td(ultimo,"muted")+"</tr>")
     st.markdown(_render_compact_table(rows,["Produto","Situação","Saldo registrado","Saldo FIFO","Custo un. FIFO","Valor FIFO","Lote mais antigo (dias)","Última venda"]),unsafe_allow_html=True)
     st.download_button("Exportar inventário filtrado",data=csv_loja(view),file_name="kelvin_inventario.csv",mime="text/csv",key="baixar_inventario")
-    st.caption("O saldo que consta nos registros é uma referência de conferência e não substitui a contagem física. O FIFO continua usando a regra de custo do sistema.")
+    ui_caption("O saldo que consta nos registros é uma referência de conferência e não substitui a contagem física. O FIFO continua usando a regra de custo do sistema.")
 
 
 # --------------------------------------------------
@@ -2628,7 +2819,7 @@ if nav == "📊 Dashboard":
         df_mes = df_mes[df_mes["STATUS"].astype(str).str.strip().str.upper() == "FATURADO"].copy()
 
     if df_mes.empty:
-        st.info("Sem dados suficientes para montar o gráfico mensal.")
+        ui_info("Sem dados suficientes para montar o gráfico mensal.")
     else:
         resumo_vendas = (
             df_mes.groupby("MES_ANO", as_index=False)[["VALOR_TOTAL", "LUCRO", "QTD"]]
@@ -2799,7 +2990,7 @@ if nav == "📊 Dashboard":
             if repos_ult > 0:
                 cobertura_pct = (compras_ult / repos_ult) * 100
                 leitura = "acima" if diferenca_ult > 0 else "abaixo" if diferenca_ult < 0 else "em linha"
-                st.caption(
+                ui_caption(
                     f"No último mês exibido, você comprou {format_reais(compras_ult)} para uma reposição de referência de "
                     f"{format_reais(repos_ult)} — {leitura} em {format_reais(abs(diferenca_ult))} "
                     f"({cobertura_pct:.0f}% da referência)."
@@ -2818,7 +3009,7 @@ if nav == "📊 Dashboard":
     )
 
     if df_fifo_filt.empty:
-        st.info("Nenhuma venda no período selecionado para montar o ranking de produtos.")
+        ui_info("Nenhuma venda no período selecionado para montar o ranking de produtos.")
     else:
         # Rankings usam somente vendas FATURADAS
         base_rankings = df_fifo_faturado_filt.copy()
@@ -3045,7 +3236,7 @@ if nav == "📊 Dashboard":
         df_sales = df_sales.sort_values("DATA", ascending=False)
         export_cols = [c for c in ["DATA","PRODUTO","CLIENTE","STATUS","QTD","ESTOQUE_ATUAL","CUSTO_TOTAL","VALOR_TOTAL","LUCRO","RESTANTE"] if c in df_sales.columns]
         st.download_button("Exportar vendas filtradas",data=csv_loja(df_sales[export_cols]),file_name="kelvin_vendas.csv",mime="text/csv",key="baixar_vendas")
-        st.caption(f"{len(df_sales)} vendas encontradas. A tabela exibe até {limite_vendas}; o CSV contém todas as filtradas.")
+        ui_caption(f"{len(df_sales)} vendas encontradas. A tabela exibe até {limite_vendas}; o CSV contém todas as filtradas.")
         df_sales = df_sales.head(limite_vendas)
 
         st.markdown(
@@ -3097,7 +3288,7 @@ if nav == "📊 Dashboard":
         st.markdown(_render_compact_table(rows, headers), unsafe_allow_html=True)
 
     else:
-        st.info("Nenhuma venda no período selecionado.")
+        ui_info("Nenhuma venda no período selecionado.")
 
 
 elif nav == "📦 Inventário":
@@ -3114,7 +3305,7 @@ elif nav == "💵 Fiados / Não faturados":
     )
 
     DIAS_PARA_CONSIDERAR_ATRASO = st.number_input("Prazo de referência (dias)",min_value=1,max_value=365,value=30,step=1,key="fiados_prazo")
-    st.caption("A referência conta dias desde a venda; não representa vencimento contratual, pois a planilha não contém datas de vencimento.")
+    ui_caption("A referência conta dias desde a venda; não representa vencimento contratual, pois a planilha não contém datas de vencimento.")
 
     df_receber = normalize_sales_like(df_fifo).copy()
     df_receber = ensure_datetime_series(df_receber, "DATA")
@@ -3133,7 +3324,7 @@ elif nav == "💵 Fiados / Não faturados":
     df_receber = df_receber[df_receber["STATUS_NORM"] != "FATURADO"].copy()
 
     if df_receber.empty:
-        st.success("✅ Sem fiados no momento. Todas as vendas estão faturadas.")
+        ui_success("✅ Sem fiados no momento. Todas as vendas estão faturadas.")
     else:
         hoje = pd.Timestamp.now().normalize()
         df_receber["DIAS_EM_ABERTO"] = (hoje - df_receber["DATA"].dt.normalize()).dt.days
@@ -3258,8 +3449,7 @@ elif nav == "💵 Fiados / Não faturados":
         resumo_fmt["ITENS"] = resumo_fmt["ITENS"].apply(lambda x: int(round(float(x))) if pd.notna(x) else 0)
         dataframe_dark(
             resumo_fmt[["CLIENTE", "VENDAS", "ITENS", "PREÇO VENDA", "JÁ PAGO", "A RECEBER", "CUSTO TOTAL", "LUCRO FINAL", "DIAS EM ABERTO", "DIAS ALÉM DO PRAZO"]],
-            use_container_width=True,
-            hide_index=True,
+            table_key="resumo_clientes",
         )
 
         st.markdown("<div class='section-title'>Vendas fiadas</div>", unsafe_allow_html=True)
@@ -3284,7 +3474,7 @@ elif nav == "💵 Fiados / Não faturados":
         df_view = df_view.rename(columns={"DIAS_EM_ABERTO": "DIAS EM ABERTO", "DIAS_ATRASO_REAL": "DIAS ALÉM DO PRAZO"})
         cols = ["DATA", "CLIENTE", "PRODUTO", "QTD", "PREÇO VENDA", "JÁ PAGO", "A RECEBER", "CUSTO", "LUCRO FINAL", "DIAS EM ABERTO", "DIAS ALÉM DO PRAZO", "STATUS"]
         cols = [c for c in cols if c in df_view.columns]
-        dataframe_dark(df_view[cols].head(300), use_container_width=True, hide_index=True)
+        dataframe_dark(df_view[cols].head(300), table_key="vendas_fiadas")
 
         csv_cols = [c for c in ["DATA", "CLIENTE", "PRODUTO", "QTD", "VALOR_TOTAL", "VALOR_JA_PAGO", "SALDO_A_RECEBER", "CUSTO_TOTAL", "LUCRO", "DIAS EM ABERTO", "DIAS ALÉM DO PRAZO", "STATUS", "RESTANTE"] if c in df_view.columns]
         csv = csv_loja(df_view[csv_cols])
@@ -3311,7 +3501,7 @@ elif nav == "🔎 Pesquisa de produto":
             st.rerun()
 
     if df_fifo.empty and df_estoque.empty:
-        st.info("Sem dados de estoque ou vendas para pesquisar.")
+        ui_info("Sem dados de estoque ou vendas para pesquisar.")
     else:
         produtos_estoque = df_estoque["PRODUTO"].unique().tolist() if not df_estoque.empty else []
         produtos_vendas = df_fifo["PRODUTO"].unique().tolist() if not df_fifo.empty else []
@@ -3332,7 +3522,7 @@ elif nav == "🔎 Pesquisa de produto":
                 key="busca_produto_digitada",
             )
         with col_ajuda:
-            st.caption('Use aspas para frase exata. Ex.: "fone kz"')
+            ui_caption('Use aspas para frase exata. Ex.: "fone kz"')
 
         resultado_busca = buscar_produtos_relacionados(
             busca_produto,
@@ -3342,7 +3532,7 @@ elif nav == "🔎 Pesquisa de produto":
         )
 
         if resultado_busca.empty:
-            st.warning("Nada apareceu nessa busca. Tenta uma palavra mais curta ou mais genérica.")
+            ui_warning("Nada apareceu nessa busca. Tenta uma palavra mais curta ou mais genérica.")
             prod_sel = "(selecione)"
         else:
             qtd_match = len(resultado_busca)
@@ -3355,7 +3545,7 @@ elif nav == "🔎 Pesquisa de produto":
                 df_custos = df_estoque[df_estoque["PRODUTO"].isin(produtos_com_estoque)]
                 soma_custo = float(df_custos["VALOR_ESTOQUE"].sum()) if not df_custos.empty else 0.0
 
-            st.caption(
+            ui_caption(
                 f"{qtd_match} produto(s) encontrado(s) • "
                 f"{qtd_com_estoque} com estoque agora • "
                 f"Custo dos encontrados: {format_reais(soma_custo)}"
@@ -3393,7 +3583,7 @@ elif nav == "🔎 Pesquisa de produto":
             st.session_state.produto_pesquisa = prod_sel
             render_product_details(prod_sel, busca_produto, todos_produtos, df_fifo, df_estoque, df_compras, estoque_atual_map)
         else:
-            st.info("Digite algo para filtrar e escolha um produto para ver os detalhes baseados no FIFO.")
+            ui_info("Digite algo para filtrar e escolha um produto para ver os detalhes baseados no FIFO.")
 
 elif nav == "⚠️ Alertas":
     st.markdown(
@@ -3405,7 +3595,7 @@ elif nav == "⚠️ Alertas":
     )
 
     if df_estoque.empty:
-        st.info("Sem dados de estoque para gerar alertas.")
+        ui_info("Sem dados de estoque para gerar alertas.")
     else:
         LIM_VENDE_BEM = st.slider("Vende bem a partir de (unid.)", 5, 50, 10, 1)
         LIM_ESTOQUE_BAIXO = st.slider("Considerar estoque baixo abaixo de (unid.)", 1, 20, 3, 1)
@@ -3460,7 +3650,7 @@ elif nav == "⚠️ Alertas":
         ].copy()
 
         if vendendo_bem_baixo_estoque.empty:
-            st.info("Nenhum produto com vendas fortes e estoque muito baixo pelos critérios atuais.")
+            ui_info("Nenhum produto com vendas fortes e estoque muito baixo pelos critérios atuais.")
         else:
             df_vb = vendendo_bem_baixo_estoque.copy()
             df_vb["VALOR_ESTOQUE_FMT"] = df_vb["VALOR_ESTOQUE"].map(format_reais)
@@ -3483,12 +3673,12 @@ elif nav == "⚠️ Alertas":
 
         valor_estoque_total_geral = float(df_estoque["VALOR_ESTOQUE"].sum()) if (not df_estoque.empty and "VALOR_ESTOQUE" in df_estoque.columns) else 0.0
         st.markdown("### 🐌 Estoque parado há muito tempo")
-        st.caption("FIFO do saldo atual: a venda consome os lotes mais antigos primeiro, então o tempo parado olha só para o que realmente sobrou no estoque.")
-        st.caption(f"Corte em blocos de 30 dias, indo até o máximo encontrado no saldo remanescente por FIFO: {max_dias_fifo_parado} dias.")
+        ui_caption("FIFO do saldo atual: a venda consome os lotes mais antigos primeiro, então o tempo parado olha só para o que realmente sobrou no estoque.")
+        ui_caption(f"Corte em blocos de 30 dias, indo até o máximo encontrado no saldo remanescente por FIFO: {max_dias_fifo_parado} dias.")
 
         if df_lotes_fifo.empty:
             parado_filtrado = pd.DataFrame()
-            st.info("Sem lotes remanescentes para analisar no estoque parado.")
+            ui_info("Sem lotes remanescentes para analisar no estoque parado.")
         else:
             lotes_alerta = df_lotes_fifo.copy()
             lotes_alerta = lotes_alerta[
@@ -3498,14 +3688,14 @@ elif nav == "⚠️ Alertas":
 
             if lotes_alerta.empty:
                 parado_filtrado = pd.DataFrame()
-                st.info("Sem lotes remanescentes válidos para analisar.")
+                ui_info("Sem lotes remanescentes válidos para analisar.")
             else:
                 lotes_alerta["DATA_LOTE"] = pd.to_datetime(lotes_alerta["DATA_LOTE"], errors="coerce")
                 lotes_filtrados = lotes_alerta[lotes_alerta["DIAS_PARADO_LOTE"] >= LIM_DIAS_PARADO].copy()
 
                 if lotes_filtrados.empty:
                     parado_filtrado = pd.DataFrame()
-                    st.info(f"Nenhum produto com saldo remanescente parado a partir de {LIM_DIAS_PARADO} dias pelo FIFO.")
+                    ui_info(f"Nenhum produto com saldo remanescente parado a partir de {LIM_DIAS_PARADO} dias pelo FIFO.")
                 else:
                     resumo_parado = (
                         lotes_filtrados.groupby("PRODUTO", as_index=False)
@@ -3727,7 +3917,7 @@ Agora a leitura ficou mais humana: estoque zerado não significa comprar no auto
     base_ia = build_reposicao_inteligente(df_fifo, df_estoque, df_compras)
 
     if base_ia.empty:
-        st.info("Ainda não há base suficiente para sugerir reposição.")
+        ui_info("Ainda não há base suficiente para sugerir reposição.")
     else:
         st.markdown(
             """
@@ -3923,7 +4113,7 @@ Passe o mouse nos ícones de atenção para entender cada parte sem poluir a tel
 
         if not lista_compra.empty:
             if sem_custo:
-                st.warning(f"Capital parcial: {sem_custo} item(ns) recomendado(s) sem custo confiável. Confira o preço com o fornecedor.")
+                ui_warning(f"Capital parcial: {sem_custo} item(ns) recomendado(s) sem custo confiável. Confira o preço com o fornecedor.")
             st.download_button("Exportar lista de compras sugeridas",data=csv_loja(lista_compra),file_name="kelvin_reposicao.csv",mime="text/csv",key="baixar_reposicao")
         top_repor = view.head(18).copy()
         st.markdown("---")
@@ -3938,7 +4128,7 @@ A ordem olha quatro coisas ao mesmo tempo: o que vendeu, há quantos dias vendeu
         )
 
         if top_repor.empty:
-            st.info("Nenhum item bateu o filtro atual. Hoje o estoque conseguiu dormir sem susto.")
+            ui_info("Nenhum item bateu o filtro atual. Hoje o estoque conseguiu dormir sem susto.")
         else:
             tabela = top_repor.copy()
             tabela["ESTOQUE_ATUAL"] = tabela["ESTOQUE_ATUAL"].round(0).astype(int)
@@ -4051,7 +4241,7 @@ Aqui o sistema abre o raciocínio em português claro, para você bater o olho e
                 )
             st.markdown(_render_compact_table(rows, headers), unsafe_allow_html=True)
         else:
-            st.info("Nada para detalhar com o filtro atual.")
+            ui_info("Nada para detalhar com o filtro atual.")
 
         st.markdown("---")
         st.markdown(
@@ -4091,7 +4281,7 @@ Visão das compras da loja por mês, com foco no que realmente importa para o ca
     dfc.columns = [c.strip().upper() for c in dfc.columns]
 
     if "DATA" not in dfc.columns:
-        st.info("A aba COMPRAS da planilha precisa ter uma coluna 'DATA'.")
+        ui_info("A aba COMPRAS da planilha precisa ter uma coluna 'DATA'.")
     else:
         dfc["DATA"] = pd.to_datetime(dfc["DATA"], errors="coerce", dayfirst=True)
 
@@ -4101,7 +4291,7 @@ Visão das compras da loja por mês, com foco no que realmente importa para o ca
         if status_compra != "Todas":
             dfc = dfc.loc[dfc["STATUS"].eq(status_compra)].copy()
         if status_compra != "ENTREGUE":
-            st.caption("Os valores exibidos são dos lançamentos selecionados. Apenas compras ENTREGUES entram no estoque e no FIFO.")
+            ui_caption("Os valores exibidos são dos lançamentos selecionados. Apenas compras ENTREGUES entram no estoque e no FIFO.")
 
         if "QUANTIDADE" in dfc.columns:
             dfc["QUANTIDADE"] = dfc["QUANTIDADE"].apply(parse_money).astype(float)
@@ -4117,7 +4307,7 @@ Visão das compras da loja por mês, com foco no que realmente importa para o ca
         dfc["MES_ANO"] = dfc["DATA"].dt.strftime("%Y-%m")
 
         if dfc["MES_ANO"].dropna().empty:
-            st.info("Não encontrei compras com DATA válida para montar a aba de Compras.")
+            ui_info("Não encontrei compras com DATA válida para montar a aba de Compras.")
         else:
             meses_comp = ["Todos"]
             meses_disp_comp = sorted(
@@ -4141,7 +4331,7 @@ Visão das compras da loja por mês, com foco no que realmente importa para o ca
                 dfc_filt = dfc[dfc["MES_ANO"] == mes_sel_comp].copy()
 
             if dfc_filt.empty:
-                st.info("Não há compras no período selecionado.")
+                ui_info("Não há compras no período selecionado.")
             else:
                 total_compras = dfc_filt["CUSTO_TOTAL"].sum()
                 qtd_total_comp = dfc_filt["QUANTIDADE"].sum()
@@ -4242,7 +4432,7 @@ Veja onde está indo o dinheiro das compras, em quantidade e valor.
                         )
                     st.markdown(_render_compact_table(rows, headers), unsafe_allow_html=True)
                 else:
-                    st.info("Não encontrei coluna 'PRODUTO' na aba de COMPRAS.")
+                    ui_info("Não encontrei coluna 'PRODUTO' na aba de COMPRAS.")
 
                 st.markdown("---")
 
@@ -4260,7 +4450,7 @@ Cada lançamento com data, produto, quantidade e custo — e o estoque atual do 
 
                 # Blindagem: se por algum motivo não for DataFrame, não quebra
                 if not isinstance(dfc_view, pd.DataFrame):
-                    st.error("Erro interno: compras detalhadas inválidas (dfc_view não é DataFrame).")
+                    ui_error("Erro interno: compras detalhadas inválidas (dfc_view não é DataFrame).")
                     st.stop()
 
                 # adiciona estoque atual em cada linha da compra
@@ -4327,6 +4517,6 @@ Cada lançamento com data, produto, quantidade e custo — e o estoque atual do 
                         + "</tr>"
                     )
                 st.markdown(_render_compact_table(rows, headers), unsafe_allow_html=True)
-                st.caption(f"{len(dfc_compact)} compras encontradas; exibindo até {tamanho_compra}. O CSV contém todas as filtradas.")
+                ui_caption(f"{len(dfc_compact)} compras encontradas; exibindo até {tamanho_compra}. O CSV contém todas as filtradas.")
 
 
