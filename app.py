@@ -428,6 +428,55 @@ html body .compact-grid .muted {color:#B9C6D7!important;}
   .ki-caption{font-size:12px;}
 }
 
+
+/* Consulta de produtos: busca em primeiro plano, resultados clicáveis, ficha sem ruído. */
+.consult-hero{
+  padding:17px 20px 14px;border-radius:12px;border:1px solid #3A536E;
+  background:linear-gradient(112deg,#16283E,#172F44 68%,#153744);
+  margin:4px 0 3px;box-shadow:var(--shadow);
+}
+.consult-hero-title{font-size:clamp(23px,2.4vw,33px);font-weight:800;letter-spacing:-.035em;color:#FFF!important;line-height:1.12;}
+.consult-hero-sub{margin-top:6px;font-size:13px;line-height:1.5;color:#D8E7F8!important;}
+html body :is([data-testid="stTextInput"],.stTextInput):has(input[placeholder^="Digite o nome do produto"]) :is([data-baseweb="input"],[data-baseweb="base-input"]){
+  background:#152439!important;border:1px solid #6997C2!important;border-radius:12px!important;min-height:53px!important;
+  box-shadow:0 4px 18px rgba(15,45,78,.32);
+}
+html body :is([data-testid="stTextInput"],.stTextInput) input[placeholder^="Digite o nome do produto"]{
+  background:#152439!important;color:#FFF!important;-webkit-text-fill-color:#FFF!important;
+  font-size:17px!important;font-weight:550!important;min-height:52px!important;padding-left:15px!important;
+}
+html body :is([data-testid="stTextInput"],.stTextInput) input[placeholder^="Digite o nome do produto"]::placeholder{color:#C0CEDE!important;opacity:1!important;-webkit-text-fill-color:#C0CEDE!important;font-weight:450;}
+html body :is([data-testid="stTextInput"],.stTextInput):has(input[placeholder^="Digite o nome do produto"]) :is([data-baseweb="input"],[data-baseweb="base-input"]):focus-within{
+  border-color:#72C7FF!important;outline:2px solid #72C7FF!important;outline-offset:-2px;
+}
+.consult-results-title{font-size:17px;font-weight:750;color:#F4F7FC;display:flex;align-items:center;justify-content:space-between;gap:8px;margin:13px 0 8px;}
+.consult-results-title span{font-size:12px;color:#B9C6D7;font-weight:500;}
+.consult-results{display:grid;gap:7px;max-height:min(610px,68vh);overflow:auto;padding:1px 4px 3px 1px;scrollbar-color:#56718D #101824;scrollbar-width:thin;}
+a.consult-result{display:grid;grid-template-columns:minmax(0,2fr) minmax(0,2fr) 18px;align-items:center;gap:12px;padding:13px 15px;background:#141D2B;border:1px solid #344359;border-radius:10px;text-decoration:none!important;color:#F4F7FC!important;box-sizing:border-box;}
+a.consult-result:hover,a.consult-result:focus-visible{background:#20344C;border-color:#72C7FF;color:#FFF!important;}
+.consult-result-name{font-weight:700;font-size:13.5px;line-height:1.4;color:#F4F7FC!important;overflow-wrap:anywhere;}
+.consult-result-meta{display:grid;grid-template-columns:1.25fr 1fr .85fr;align-items:center;gap:12px;font-size:13px;min-width:0;}
+.consult-result-meta>span{min-width:0;overflow-wrap:anywhere;}
+.consult-result-meta small{display:block;font-size:10.5px;color:#B9C6D7!important;margin-bottom:4px;}
+.consult-result-meta b{display:block;font-size:13px;font-variant-numeric:tabular-nums;color:#F4F7FC!important;}
+.consult-result-stock{display:inline-flex;align-items:center;justify-content:center;border:1px solid #43536A;border-radius:7px;padding:6px 8px;font-size:11.5px;font-weight:700;line-height:1.3;text-align:center;}
+.consult-stock-yes{background:#183D31;color:#A5F0CB!important;border-color:#386655;}
+.consult-stock-no{background:#49252F;color:#FFC4C9!important;border-color:#74414A;}
+.consult-result-arrow{font-size:25px;color:#72C7FF!important;text-align:right;}
+.consult-ficha{display:flex;justify-content:space-between;gap:12px;align-items:center;flex-wrap:wrap;background:#141D2B;border:1px solid #3C516C;border-radius:12px;padding:17px 19px;margin:9px 0 2px;}
+.consult-ficha>div{min-width:0;flex:1 1 270px;}
+.consult-ficha-kicker{font-size:10px;font-weight:700;letter-spacing:.09em;text-transform:uppercase;color:#72C7FF;}
+.consult-ficha-title{font-size:clamp(17px,2vw,25px);font-weight:780;color:#FFF;line-height:1.3;margin-top:4px;overflow-wrap:anywhere;}
+@media(max-width:720px){
+  a.consult-result{grid-template-columns:minmax(0,1fr) 18px;gap:8px;padding:12px 10px;}
+  .consult-result-name{grid-column:1;grid-row:1;}
+  .consult-result-meta{grid-column:1;grid-row:2;grid-template-columns:1.1fr 1fr .8fr;gap:8px;font-size:12px;}
+  .consult-result-arrow{grid-column:2;grid-row:1 / span 2;}
+  .consult-hero{padding:14px;}
+  .consult-ficha{padding:13px;}
+  .consult-result-stock{font-size:10.5px;padding:5px 6px;}
+}
+
 </style>
 """
 
@@ -2128,264 +2177,247 @@ def classificar_reposicao(row, alvo_dias=30, lead_time=10, seguranca=0.20):
     })
 
 
-def render_product_details(prod_sel, busca_produto, todos_produtos, df_fifo, df_estoque, df_compras, estoque_atual_map):
-    linha_est = df_estoque[df_estoque["PRODUTO"] == prod_sel]
-    if not linha_est.empty:
-        saldo = float(linha_est["SALDO_QTD"].iloc[0])
-        valor_estoque = float(linha_est["VALOR_ESTOQUE"].iloc[0])
-        custo_medio_fifo = float(linha_est["CUSTO_MEDIO_FIFO"].iloc[0])
+def consultar_catalogo(consulta, produtos, estoque_map):
+    """Busca estrita por termos; correspondência exata tem prioridade, mesmo sem estoque."""
+    original = str(consulta or "").strip()
+    exata = len(original) >= 2 and original.startswith('"') and original.endswith('"')
+    termo = normalize_name(original[1:-1] if exata else original)
+    if not termo:
+        return [], []
+    termos = termo.split()
+    encontrados, sugestoes = [], []
+    for prod in sorted(set(str(p) for p in produtos if pd.notna(p))):
+        nome = normalize_name(prod)
+        if not nome:
+            continue
+        estoque = float(estoque_map.get(prod, 0) or 0)
+        match = termo in nome if exata else all(t in nome for t in termos)
+        if match:
+            score = (1000 if nome == termo else 200 if termo in nome else 100)
+            score += 20 if nome.startswith(termo) else 0
+            score += SequenceMatcher(None, termo, nome).ratio() * 10
+            encontrados.append((prod, score, estoque))
+        elif not exata and len(termo) >= 3:
+            # Sugestões de grafia somente quando não há resultados diretos.
+            tokens = nome.split()
+            similaridades = [max((SequenceMatcher(None, t, p).ratio() for p in tokens), default=0) for t in termos]
+            if similaridades and min(similaridades) >= .68:
+                sugestoes.append((prod, sum(similaridades)/len(similaridades), estoque))
+    chave = lambda x: (-x[1], -int(x[2] > 0), -x[2], x[0])
+    encontrados.sort(key=chave)
+    sugestoes.sort(key=chave)
+    return [p for p,_,_ in encontrados], [p for p,_,_ in sugestoes[:8]] if not encontrados else []
+
+
+def compras_validas_consulta(compras):
+    """Compras entregues com custo registrado válido, sem ocultar valores acima do limite FIFO."""
+    c = compras.copy()
+    c["DATA"] = pd.to_datetime(c["DATA"], errors="coerce")
+    c["QUANTIDADE"] = pd.to_numeric(c["QUANTIDADE"], errors="coerce")
+    c["CUSTO UNITÁRIO"] = pd.to_numeric(c["CUSTO UNITÁRIO"], errors="coerce")
+    c["CUSTO_TOTAL"] = c["QUANTIDADE"] * c["CUSTO UNITÁRIO"]
+    return c.loc[c["STATUS"].astype(str).str.strip().str.upper().eq("ENTREGUE")
+                 & c["DATA"].notna() & c["QUANTIDADE"].gt(0)
+                 & np.isfinite(c["CUSTO UNITÁRIO"]) & c["CUSTO UNITÁRIO"].ge(0)].sort_values("DATA",kind="stable")
+
+
+def preparar_vendas_consulta(vendas):
+    """Valores lançados: venda faturada = recebida; fiado segue RESTANTE da planilha."""
+    v = vendas.copy()
+    v["DATA"] = pd.to_datetime(v["DATA"], errors="coerce")
+    for c in ["QTD","VALOR_TOTAL","CUSTO_TOTAL","LUCRO"]:
+        v[c] = pd.to_numeric(v[c],errors="coerce").fillna(0.0)
+    faturado = v["STATUS"].astype(str).str.strip().str.upper().eq("FATURADO")
+    v["A_RECEBER"] = 0.0
+    if (~faturado).any():
+        v.loc[~faturado,"A_RECEBER"] = v.loc[~faturado].apply(calcular_saldo_a_receber,axis=1)
+    v["RECEBIDO"] = (v["VALOR_TOTAL"] - v["A_RECEBER"]).clip(lower=0)
+    v["PRECO_UNIT"] = v["VALOR_TOTAL"].div(v["QTD"].replace(0,np.nan))
+    v["CUSTO_UNITARIO"] = v["CUSTO_TOTAL"].div(v["QTD"].replace(0,np.nan))
+    return v.sort_values("DATA",ascending=False,kind="stable")
+
+
+def filtrar_vendas_consulta(v, periodo, hoje=None):
+    if periodo == "Todo o histórico":
+        return v.copy()
+    hoje = pd.Timestamp.now(tz="America/Cuiaba").tz_localize(None).normalize() if hoje is None else pd.Timestamp(hoje).normalize()
+    if periodo == "Este mês":
+        inicio = hoje.replace(day=1)
     else:
-        saldo = 0.0
-        valor_estoque = 0.0
-        custo_medio_fifo = 0.0
+        dias = {"Últimos 30 dias":30,"Últimos 90 dias":90,"Últimos 12 meses":365}[periodo]
+        inicio = hoje-pd.Timedelta(days=dias-1) if dias != 365 else hoje-pd.DateOffset(months=12)+pd.Timedelta(days=1)
+    return v.loc[v["DATA"].dt.normalize().between(inicio,hoje)].copy()
 
-    vendas_prod = df_fifo[df_fifo["PRODUTO"] == prod_sel].copy()
-    if not vendas_prod.empty:
-        qtd_total_vendida = vendas_prod["QTD"].sum()
-        receita_total = vendas_prod["VALOR_TOTAL"].sum()
-        preco_medio_venda = receita_total / qtd_total_vendida if qtd_total_vendida else 0.0
-        custo_total_hist = vendas_prod["CUSTO_TOTAL"].sum()
-        margem_media = (receita_total - custo_total_hist) / receita_total if receita_total else 0.0
 
-        vendas_prod_ord = vendas_prod.sort_values("DATA")
-        ultima = vendas_prod_ord.iloc[-1]
-        preco_unit_ultima = ultima["VALOR_TOTAL"] / ultima["QTD"] if ultima["QTD"] else 0.0
-        data_ultima = ultima["DATA"]
+def resumo_vendas_consulta(v):
+    qtd = float(v["QTD"].sum())
+    total = float(v["VALOR_TOTAL"].sum())
+    return {"qtd":qtd,"registros":len(v),"total":total,"custo":float(v["CUSTO_TOTAL"].sum()),
+            "lucro":float(v["LUCRO"].sum()),"recebido":float(v["RECEBIDO"].sum()),
+            "a_receber":float(v["A_RECEBER"].sum()),"preco_medio":total/qtd if qtd > 0 else np.nan}
+
+
+def _consulta_link(prod):
+    origem = st.session_state.get("nav_tab","🔎 Pesquisa de produto")
+    return f"?produto={quote(str(prod),safe='')}&amp;origem={quote(str(origem),safe='')}"
+
+
+def render_resultados_consulta(nomes, df_fifo, df_estoque, df_compras, sugestao=False):
+    """Lista clicável com custo e estoque, sem exigir outro seletor."""
+    c = compras_validas_consulta(df_compras)
+    ultimo = c.drop_duplicates("PRODUTO",keep="last").set_index("PRODUTO")["CUSTO UNITÁRIO"].to_dict()
+    if not df_estoque.empty:
+        disponiveis = df_estoque.set_index("PRODUTO")["SALDO_QTD"].to_dict()
     else:
-        qtd_total_vendida = 0.0
-        receita_total = 0.0
-        preco_medio_venda = 0.0
-        preco_unit_ultima = 0.0
-        data_ultima = None
-        margem_media = 0.0
-        custo_total_hist = 0.0
-
-    st.markdown(f"### 📦 {prod_sel}")
-
-    relacionados = buscar_produtos_relacionados(busca_produto, todos_produtos, estoque_atual_map, limite=12) if busca_produto else pd.DataFrame()
-    if not relacionados.empty:
-        relacionados = relacionados[relacionados["PRODUTO"] != prod_sel].head(5)
-        if not relacionados.empty:
-            sugestoes = " • ".join([label_produto_busca(p, estoque_atual_map) for p in relacionados["PRODUTO"].tolist()])
-            ui_caption(f"Talvez você também esteja procurando: {sugestoes}")
-
-    cA, cB, cC = st.columns(3)
-    with cA:
-        st.markdown(
-            f"""
-<div class="kpi-card">
-  <div class="kpi-label">Custo médio FIFO</div>
-  <div class="kpi-value">{format_reais(custo_medio_fifo)}</div>
-  <div class="kpi-pill">Baseado nas compras ENTREGUE restantes em estoque</div>
-</div>
-""",
-            unsafe_allow_html=True,
-        )
-    with cB:
-        st.markdown(
-            f"""
-<div class="kpi-card">
-  <div class="kpi-label">Preço médio de venda</div>
-  <div class="kpi-value">{format_reais(preco_medio_venda)}</div>
-  <div class="kpi-pill">Receita total / quantidade vendida</div>
-</div>
-""",
-            unsafe_allow_html=True,
-        )
-    with cC:
-        st.markdown(
-            f"""
-<div class="kpi-card">
-  <div class="kpi-label">Margem média histórica</div>
-  <div class="kpi-value">{margem_media*100:,.1f}%</div>
-  <div class="kpi-pill">({format_reais(receita_total)} − {format_reais(custo_total_hist)}) / receita</div>
-</div>
-""",
-            unsafe_allow_html=True,
-        )
-
-    cD, cE, cF = st.columns(3)
-    with cD:
-        st.markdown(
-            f"""
-<div class="kpi-card">
-  <div class="kpi-label">Saldo em estoque</div>
-  <div class="kpi-value">{int(saldo)} unid.</div>
-  <div class="kpi-pill">Valor em estoque: {format_reais(valor_estoque)}</div>
-</div>
-""",
-            unsafe_allow_html=True,
-        )
-    with cE:
-        st.markdown(
-            f"""
-<div class="kpi-card">
-  <div class="kpi-label">Receita acumulada</div>
-  <div class="kpi-value">{format_reais(receita_total)}</div>
-  <div class="kpi-pill">Total vendido no histórico</div>
-</div>
-""",
-            unsafe_allow_html=True,
-        )
-    with cF:
-        st.markdown(
-            f"""
-<div class="kpi-card">
-  <div class="kpi-label">Qtd total vendida</div>
-  <div class="kpi-value">{int(qtd_total_vendida)} unid.</div>
-  <div class="kpi-pill">Somatório das vendas registradas</div>
-</div>
-""",
-            unsafe_allow_html=True,
-        )
-
-    with st.expander("Simulador de preço de venda", expanded=False):
-        ui_caption("Simule um preço unitário a partir do custo e da margem desejada. Não altera seus lançamentos.")
-        p1,p2,p3 = st.columns(3)
-        chave_prod = str(prod_sel)
-        with p1:
-            custo_sim = st.number_input("Custo unitário (R$)", min_value=0.0, value=float(max(custo_medio_fifo,0.0)) if np.isfinite(custo_medio_fifo) else 0.0, step=1.0, key="sim_custo_"+chave_prod)
-        with p2:
-            margem_sim = st.number_input("Margem desejada (%)", min_value=0.0, max_value=95.0, value=40.0, step=1.0, key="sim_margem_"+chave_prod)
-        with p3:
-            taxa_sim = st.number_input("Taxa variável da venda (%)", min_value=0.0, max_value=95.0, value=0.0, step=0.5, key="sim_taxa_"+chave_prod)
-        calculo = simular_preco(custo_sim,margem_sim,taxa_sim)
-        if calculo is None:
-            ui_info("Informe um custo maior que zero e mantenha margem + taxa abaixo de 100%.")
-        else:
-            render_kpis([
-                ("Preço sugerido",format_reais(calculo["preco"]),"Preço arredondado para cima aos centavos","primary"),
-                ("Margem estimada",numero_br(calculo["margem"],1)+"%","Depois da taxa variável, antes dos custos fixos",""),
-                ("Resultado por unidade",format_reais(calculo["contribuicao"]),f"Taxa estimada: {format_reais(calculo['tarifa'])}","warm"),
-            ])
-
-    st.markdown("---")
-    st.markdown("#### 🕒 Última venda")
-    if data_ultima is not None and pd.notna(data_ultima):
-        st.write(
-            f"- Data: **{data_ultima.strftime('%d/%m/%Y')}**  \n"
-            f"- Preço unitário na venda: **{format_reais(preco_unit_ultima)}**  \n"
-            f"- Quantidade nessa venda: **{int(ultima['QTD'])} unid.**  \n"
-            f"- Valor total: **{format_reais(ultima['VALOR_TOTAL'])}**"
-        )
-    else:
-        st.write("Nenhuma venda registrada para esse produto ainda.")
-
-    st.markdown("---")
-    st.markdown("#### 📄 Histórico recente de vendas")
-
-    if not vendas_prod.empty:
-        vendas_prod_hist = vendas_prod.copy()
-        vendas_prod_hist["CUSTO_UNIT"] = (
-            vendas_prod_hist["CUSTO_TOTAL"] / vendas_prod_hist["QTD"].replace(0, pd.NA)
-        )
-        vendas_prod_hist = add_estoque_atual(vendas_prod_hist, col_produto="PRODUTO", nome_col="ESTOQUE_ATUAL")
-        vendas_prod_hist = enriquecer_vendas_com_giro_parado(vendas_prod_hist, df_compras)
-
-        vendas_prod_hist = ensure_datetime_series(vendas_prod_hist, "DATA")
-        vendas_prod_hist["DATA_ORD"] = vendas_prod_hist["DATA"]
-        vendas_prod_hist["DATA"] = vendas_prod_hist.apply(
-            lambda r: f"{r['DATA'].strftime('%d/%m/%Y')} {r.get('EMOJI_GIRO_PARADO', '')}".strip()
-            if pd.notna(r.get("DATA_ORD")) else "",
-            axis=1,
-        )
-        vendas_prod_hist["VALOR_TOTAL"] = vendas_prod_hist["VALOR_TOTAL"].map(format_reais)
-        vendas_prod_hist["CUSTO_TOTAL"] = vendas_prod_hist["CUSTO_TOTAL"].map(format_reais)
-        vendas_prod_hist["LUCRO"] = vendas_prod_hist["LUCRO"].map(format_reais)
-        vendas_prod_hist["CUSTO_UNIT"] = vendas_prod_hist["CUSTO_UNIT"].map(format_reais)
-
-        cols_hist = [
-            "DATA", "CLIENTE", "STATUS", "QTD", "VALOR_TOTAL", "CUSTO_TOTAL",
-            "CUSTO_UNIT", "LUCRO", "ESTOQUE_ATUAL", "MES_ANO", "GIRO_PARADO_LABEL",
-        ]
-        cols_hist = [c for c in cols_hist if c in vendas_prod_hist.columns]
-
-        dataframe_dark(
-            vendas_prod_hist.sort_values("DATA_ORD", ascending=False)[cols_hist].head(30),
-            table_key="historico_vendas_produto",
-        )
-    else:
-        ui_info("Sem histórico de vendas para esse produto.")
-
-    st.markdown("---")
-    st.markdown("#### 🧾 Histórico de compras (ENTREGUE)")
-
-    compras_prod = df_compras.copy()
-    compras_prod.columns = [c.strip().upper() for c in compras_prod.columns]
-
-    if "PRODUTO" in compras_prod.columns:
-        compras_prod = compras_prod[compras_prod["PRODUTO"] == prod_sel].copy()
-    else:
-        compras_prod = pd.DataFrame()
-
-    if not compras_prod.empty and "STATUS" in compras_prod.columns:
-        compras_prod = compras_prod[
-            compras_prod["STATUS"].astype(str).str.upper() == "ENTREGUE"
-        ].copy()
-
-    if compras_prod.empty:
-        ui_info("Nenhuma compra ENTREGUE registrada para esse produto.")
-    else:
-        if "DATA" in compras_prod.columns:
-            compras_prod["DATA"] = pd.to_datetime(
-                compras_prod["DATA"], errors="coerce", dayfirst=True
-            )
-            compras_prod = compras_prod.sort_values("DATA", ascending=False)
-            compras_prod["DATA_FMT"] = compras_prod["DATA"].dt.strftime("%d/%m/%Y")
-        else:
-            compras_prod["DATA_FMT"] = ""
-
-        if "QUANTIDADE" in compras_prod.columns:
-            compras_prod["QUANTIDADE"] = compras_prod["QUANTIDADE"].apply(parse_money).astype(float)
-        else:
-            compras_prod["QUANTIDADE"] = 0.0
-
-        if "CUSTO UNITÁRIO" in compras_prod.columns:
-            compras_prod["CUSTO UNITÁRIO"] = compras_prod["CUSTO UNITÁRIO"].apply(parse_money).astype(float)
-        else:
-            compras_prod["CUSTO UNITÁRIO"] = 0.0
-
-        compras_prod["CUSTO_TOTAL"] = compras_prod.get("CUSTO_TOTAL", compras_prod["QUANTIDADE"] * compras_prod["CUSTO UNITÁRIO"])
-        compras_prod["CUSTO_UNIT_FMT"] = compras_prod["CUSTO UNITÁRIO"].map(format_reais)
-        compras_prod["CUSTO_TOTAL_FMT"] = compras_prod["CUSTO_TOTAL"].map(format_reais)
-
-        total_qtd_comp = compras_prod["QUANTIDADE"].sum()
-        total_valor_comp = compras_prod["CUSTO_TOTAL"].sum()
-
-        st.write(
-            f"- Total comprado (histórico ENTREGUE): **{int(total_qtd_comp)} unid.**  "
-            f"– **{format_reais(total_valor_comp)}**"
-        )
-
-        cols_comp = ["DATA_FMT", "STATUS", "QUANTIDADE", "CUSTO_UNIT_FMT", "CUSTO_TOTAL_FMT"]
-        cols_comp = [c for c in cols_comp if c in compras_prod.columns]
-
-        dataframe_dark(
-            compras_prod[cols_comp].rename(
-                columns={
-                    "DATA_FMT": "Data",
-                    "STATUS": "Status",
-                    "QUANTIDADE": "Qtd.",
-                    "CUSTO_UNIT_FMT": "Custo unitário",
-                    "CUSTO_TOTAL_FMT": "Custo total",
-                }
-            ).head(40),
-            table_key="historico_compras_produto",
-        )
-
-    st.markdown("---")
-    st.markdown("#### 💡 Leitura rápida")
+        disponiveis = {}
+    vendidos = df_fifo.groupby("PRODUTO")["QTD"].sum().to_dict() if not df_fifo.empty else {}
     st.markdown(
-        """
-- Se o **custo médio FIFO** está muito próximo do **preço médio de venda**, esse item merece atenção no preço ou na compra.
-- Se a **margem média** é boa, mas o estoque está baixo, é candidato forte para reposição.
-- Agora a busca aceita palavra solta e também ajuda a achar família de produto sem exigir nome exato.
-- Olhando o **histórico de compras**, você enxerga:
-  - se está pagando mais caro ou mais barato ao longo do tempo,
-  - se vale negociar de novo com o fornecedor,
-  - e se não está enchendo estoque de um item que não gira tanto assim.
-        """
+        f'<div class="consult-results-title">{"Produtos parecidos" if sugestao else "Resultados da busca"}'
+        f'<span>{len(nomes)} {"sugestão(ões)" if sugestao else "produto(s)"}</span></div>',
+        unsafe_allow_html=True,
     )
+    rows = []
+    for prod in nomes:
+        qtd = float(disponiveis.get(prod,0))
+        custo = ultimo.get(prod,np.nan)
+        badge = "consult-stock-yes" if qtd > 0 else "consult-stock-no"
+        rows.append(
+            f'<a class="consult-result" href="{_consulta_link(prod)}" target="_self" '
+            f'aria-label="Consultar {_attr_safe(prod)}">'
+            f'<div class="consult-result-name">{_safe(prod)}</div>'
+            f'<div class="consult-result-meta"><span class="consult-result-stock {badge}">{numero_br(qtd)} em estoque</span>'
+            f'<span><small>Último custo</small><b>{format_reais(custo)}</b></span>'
+            f'<span><small>Vendidas</small><b>{numero_br(vendidos.get(prod,0))} un.</b></span></div>'
+            f'<span class="consult-result-arrow" aria-hidden="true">›</span></a>'
+        )
+    st.markdown('<div class="consult-results">'+''.join(rows)+'</div>',unsafe_allow_html=True)
+
+
+def tabela_consulta(df, chave, moeda=(), inteiros=(), datas=()):
+    """Tabela escura, valores legíveis; CSV com dados numéricos, sem limite oculto."""
+    if df.empty:
+        ui_info("Nenhum registro para exibir.")
+        return
+    rows = []
+    for registro in df.itertuples(index=False,name=None):
+        cells = []
+        for col, val in zip(df.columns,registro):
+            cls = ""
+            if col in moeda:
+                texto = format_reais(val)
+                if "Lucro" in col and pd.notna(val):
+                    cls = "positive" if float(val)>0 else "negative" if float(val)<0 else ""
+            elif col in inteiros:
+                texto = numero_br(val,0 if pd.notna(val) and float(val).is_integer() else 2)
+            elif col in datas:
+                dt = pd.to_datetime(val,errors="coerce")
+                texto = dt.strftime("%d/%m/%Y") if pd.notna(dt) else "—"
+            else:
+                texto = str(val) if pd.notna(val) and str(val).strip() else "—"
+            cells.append(_td(_safe(texto),cls))
+        rows.append("<tr>"+"".join(cells)+"</tr>")
+    st.markdown(_render_compact_table(rows,[_safe(c) for c in df.columns]),unsafe_allow_html=True)
+    ui_caption(f"{len(df)} registro(s) · todos os registros desta seleção estão disponíveis no CSV.")
+    st.download_button("Exportar CSV",data=csv_loja(df),file_name=f"kelvin_{chave}.csv",mime="text/csv",key="consulta_csv_"+chave)
+
+
+def render_product_details(prod_sel, busca_produto, todos_produtos, df_fifo, df_estoque, df_compras, estoque_atual_map):
+    """Ficha objetiva: apenas dados observados, custos FIFO e histórico de movimentações."""
+    compras_prod = df_compras.loc[df_compras["PRODUTO"].eq(prod_sel)].copy()
+    compras_prod["DATA"] = pd.to_datetime(compras_prod["DATA"],errors="coerce")
+    compras_prod["QUANTIDADE"] = pd.to_numeric(compras_prod["QUANTIDADE"],errors="coerce")
+    compras_prod["CUSTO UNITÁRIO"] = pd.to_numeric(compras_prod["CUSTO UNITÁRIO"],errors="coerce")
+    compras_prod["CUSTO_TOTAL"] = compras_prod["QUANTIDADE"]*compras_prod["CUSTO UNITÁRIO"]
+    compras_entregues = compras_validas_consulta(compras_prod)
+    vendas_todas = preparar_vendas_consulta(df_fifo.loc[df_fifo["PRODUTO"].eq(prod_sel)])
+    linha_est = df_estoque.loc[df_estoque["PRODUTO"].eq(prod_sel)] if not df_estoque.empty else pd.DataFrame()
+    saldo = float(linha_est["SALDO_QTD"].iloc[0]) if not linha_est.empty else 0.0
+    valor_estoque = float(linha_est["VALOR_ESTOQUE"].iloc[0]) if not linha_est.empty else 0.0
+    custo_fifo = float(linha_est["CUSTO_MEDIO_FIFO"].iloc[0]) if saldo > 0 else np.nan
+    qtd_entregue = compras_prod.loc[compras_prod["STATUS"].astype(str).str.strip().str.upper().eq("ENTREGUE"),"QUANTIDADE"].sum()
+    saldo_registros = float(qtd_entregue - vendas_todas["QTD"].sum())
+    ult_compra = compras_entregues.iloc[-1] if not compras_entregues.empty else None
+    custo_ultimo = ult_compra["CUSTO UNITÁRIO"] if ult_compra is not None else np.nan
+    data_ult_compra = ult_compra["DATA"].strftime("%d/%m/%Y") if ult_compra is not None else "Sem compra entregue"
+    status = "Saldo negativo nos registros" if saldo_registros < -1e-6 else "Estoque disponível" if saldo>0 else "Sem estoque"
+    stock_class = "consult-stock-no" if saldo<=0 or saldo_registros<0 else "consult-stock-yes"
+    st.markdown(
+        f'<div class="consult-ficha"><div><div class="consult-ficha-kicker">Consulta do produto</div>'
+        f'<div class="consult-ficha-title">{_safe(prod_sel)}</div></div>'
+        f'<span class="consult-result-stock {stock_class}">{_safe(status)}</span></div>',
+        unsafe_allow_html=True,
+    )
+    st.markdown('<div class="section-title">Estoque e custo atual</div>',unsafe_allow_html=True)
+    render_kpis([
+        ("Disponível agora",numero_br(saldo)+" un.","Saldo FIFO atual","primary"),
+        ("Último custo de compra",format_reais(custo_ultimo),data_ult_compra,"warm"),
+        ("Custo médio unitário FIFO",format_reais(custo_fifo),"Dos lotes que ainda restam",""),
+        ("Capital em estoque",format_reais(valor_estoque),"Soma do custo dos lotes disponíveis",""),
+    ])
+    if saldo_registros < -1e-6 or abs(max(saldo_registros,0)-saldo)>1e-6:
+        ui_warning(f"Saldo pelos lançamentos: {numero_br(saldo_registros)} un. · Saldo FIFO: {numero_br(saldo)} un. Confira compras e vendas. A falta de custo pode superestimar o lucro FIFO.")
+    if compras_entregues["CUSTO UNITÁRIO"].gt(CUSTO_MAX_PLAUSIVEL).any():
+        ui_warning(f"Há compra(s) acima de {format_reais(CUSTO_MAX_PLAUSIVEL)} por unidade. A consulta mostra o valor registrado, mas o cálculo FIFO existente desconsidera esse custo. Confira os lançamentos.")
+    if not vendas_todas.empty and (vendas_todas["CUSTO_TOTAL"].eq(0) & vendas_todas["QTD"].gt(0)).any():
+        ui_caption("Há venda(s) com custo FIFO zerado. Confira se houve lançamento de compra ou se o custo era realmente zero.")
+    st.markdown('<div class="section-title">Vendas e resultado</div>',unsafe_allow_html=True)
+    periodo = st.selectbox("Período das vendas",["Todo o histórico","Este mês","Últimos 30 dias","Últimos 90 dias","Últimos 12 meses"],key="consulta_periodo_vendas")
+    vendas = filtrar_vendas_consulta(vendas_todas,periodo)
+    r = resumo_vendas_consulta(vendas)
+    ultima = vendas_todas.iloc[0] if not vendas_todas.empty else None
+    preco_ultima = ultima["PRECO_UNIT"] if ultima is not None else np.nan
+    data_ultima = ultima["DATA"].strftime("%d/%m/%Y") if ultima is not None and pd.notna(ultima["DATA"]) else "Sem vendas registradas"
+    render_kpis([
+        ("Unidades vendidas",numero_br(r["qtd"])+" un.",f"{r['registros']} lançamento(s)", "primary"),
+        ("Valor vendido",format_reais(r["total"]),"Inclui vendas faturadas e fiadas",""),
+        ("Recebido registrado",format_reais(r["recebido"]),"Faturado + valores já pagos","primary"),
+        ("A receber",format_reais(r["a_receber"]),"Saldo em aberto das vendas","warm"),
+    ])
+    render_kpis([
+        ("Lucro bruto FIFO",format_reais(r["lucro"]),"Valor vendido menos custo FIFO","primary" if r["lucro"]>=0 else "danger"),
+        ("Custo dos produtos vendidos",format_reais(r["custo"]),"Custo FIFO das unidades vendidas",""),
+        ("Preço médio de venda",format_reais(r["preco_medio"]),"Valor vendido ÷ quantidade",""),
+        ("Último preço de venda",format_reais(preco_ultima),data_ultima+" · histórico completo",""),
+    ])
+    ui_caption("Recebido é inferido do status FATURADO e do campo RESTANTE da planilha (por data da venda, não do pagamento). Lucro bruto inclui fiados e não desconta despesas externas ao custo FIFO.")
+    if not vendas.empty:
+        st.markdown('<div class="section-title">Histórico mensal de vendas</div>',unsafe_allow_html=True)
+        mensal = vendas.assign(MES=vendas["DATA"].dt.to_period("M")).groupby("MES",as_index=False).agg(
+            Unidades=("QTD","sum"),Vendido=("VALOR_TOTAL","sum"),Recebido=("RECEBIDO","sum"),
+            A_receber=("A_RECEBER","sum"),Custo_FIFO=("CUSTO_TOTAL","sum"),Lucro_bruto=("LUCRO","sum"))
+        mensal = mensal.sort_values("MES",ascending=False)
+        mensal["MES"] = mensal["MES"].map(lambda m:m.strftime("%m/%Y"))
+        mensal = mensal.rename(columns={"MES":"Mês","A_receber":"A receber","Custo_FIFO":"Custo FIFO","Lucro_bruto":"Lucro bruto"})
+        tabela_consulta(mensal,"vendas_mensais_produto",moeda=["Vendido","Recebido","A receber","Custo FIFO","Lucro bruto"],inteiros=["Unidades"])
+        st.markdown('<div class="section-title">Histórico de vendas · por lançamento</div>',unsafe_allow_html=True)
+        hist = vendas[["DATA","CLIENTE","STATUS","QTD","PRECO_UNIT","VALOR_TOTAL","CUSTO_UNITARIO","CUSTO_TOTAL","LUCRO","RECEBIDO","A_RECEBER"]].rename(columns={
+            "DATA":"Data","CLIENTE":"Cliente","STATUS":"Status","QTD":"Qtd.","PRECO_UNIT":"Preço un.","VALOR_TOTAL":"Total vendido","CUSTO_UNITARIO":"Custo un. FIFO","CUSTO_TOTAL":"Custo total FIFO","LUCRO":"Lucro bruto","RECEBIDO":"Recebido","A_RECEBER":"A receber"})
+        tabela_consulta(hist,"vendas_produto",moeda=["Preço un.","Total vendido","Custo un. FIFO","Custo total FIFO","Lucro bruto","Recebido","A receber"],inteiros=["Qtd."],datas=["Data"])
+    else:
+        ui_info("Nenhuma venda registrada para este produto no período selecionado.")
+    st.markdown('<div class="section-title">Histórico completo de compras</div>',unsafe_allow_html=True)
+    qtd_comp = float(compras_entregues["QUANTIDADE"].sum())
+    total_comp = float(compras_entregues["CUSTO_TOTAL"].sum())
+    render_kpis([
+        ("Unidades compradas",numero_br(qtd_comp)+" un.","Compras entregues com custo válido",""),
+        ("Total investido em compras",format_reais(total_comp),"Compras entregues com custo válido","primary"),
+        ("Custo médio das compras",format_reais(total_comp/qtd_comp if qtd_comp>0 else np.nan),"Média ponderada pela quantidade",""),
+        ("Menor / maior custo",format_reais(compras_entregues["CUSTO UNITÁRIO"].min())+" / "+format_reais(compras_entregues["CUSTO UNITÁRIO"].max()),"Histórico válido de compras entregues",""),
+    ])
+    if not compras_prod.empty:
+        cp = compras_prod.sort_values("DATA",ascending=False,kind="stable")[["DATA","STATUS","QUANTIDADE","CUSTO UNITÁRIO","CUSTO_TOTAL"]].rename(columns={
+            "DATA":"Data","STATUS":"Status","QUANTIDADE":"Qtd.","CUSTO UNITÁRIO":"Custo unitário","CUSTO_TOTAL":"Custo total"})
+        tabela_consulta(cp,"compras_produto",moeda=["Custo unitário","Custo total"],inteiros=["Qtd."],datas=["Data"])
+    else:
+        ui_info("Nenhuma compra registrada para este produto.")
+    if not df_lotes_fifo.empty:
+        lotes = df_lotes_fifo.loc[df_lotes_fifo["PRODUTO"].eq(prod_sel)].copy()
+        if not lotes.empty:
+            st.markdown('<div class="section-title">Lotes que ainda estão no estoque</div>',unsafe_allow_html=True)
+            lotes = lotes.sort_values("DATA_LOTE",kind="stable")[["DATA_LOTE","QTD_REMANESCENTE","CUSTO_UNIT","VALOR_LOTE","DIAS_PARADO_LOTE"]].rename(columns={
+                "DATA_LOTE":"Data de compra","QTD_REMANESCENTE":"Qtd. restante","CUSTO_UNIT":"Custo unitário","VALOR_LOTE":"Valor do lote","DIAS_PARADO_LOTE":"Dias em estoque"})
+            tabela_consulta(lotes,"lotes_produto",moeda=["Custo unitário","Valor do lote"],inteiros=["Qtd. restante","Dias em estoque"],datas=["Data de compra"])
+
 
 
 # --------------------------------------------------
@@ -2468,20 +2500,6 @@ def comparar_periodo_faturado(df_fifo, mes, hoje=None):
         "lucro": delta(atual_lucro, anterior_lucro),
         "rotulo": f"vs. {anterior.month:02d}/{anterior.year}" + (f" até dia {fim_anterior.day}" if parcial else ""),
     }
-
-
-def simular_preco(custo, margem_pct, taxa_pct):
-    """Preço para margem sobre receita, após taxa variável, antes de custos fixos."""
-    custo, margem_pct, taxa_pct = float(custo), float(margem_pct), float(taxa_pct)
-    if not all(np.isfinite([custo,margem_pct,taxa_pct])) or custo <= 0 or margem_pct < 0 or taxa_pct < 0:
-        return None
-    restante = 1 - (margem_pct + taxa_pct)/100
-    if restante <= 0:
-        return None
-    preco = np.ceil((custo/restante)*100 - 1e-9)/100
-    tarifa = preco*taxa_pct/100
-    contribuicao = preco-custo-tarifa
-    return {"preco":preco,"tarifa":tarifa,"contribuicao":contribuicao,"margem":contribuicao/preco*100}
 
 
 def lista_reposicao_exportavel(view, compras):
@@ -2637,6 +2655,7 @@ try:
         st.session_state.produto_pesquisa = str(qp_prod)
         st.session_state.busca_produto_digitada = str(qp_prod)
         st.session_state.voltar_para_tab = str(qp_origem) if qp_origem else st.session_state.get("nav_tab", "📊 Dashboard")
+        st.session_state["consulta_veio_de_link"] = st.session_state.voltar_para_tab != "🔎 Pesquisa de produto"
         st.session_state["_nav_pending"] = "🔎 Pesquisa de produto"
         try:
             st.query_params.clear()
@@ -2652,7 +2671,7 @@ if "_nav_pending" in st.session_state:
     del st.session_state["_nav_pending"]
 
 NAV_OPTS = ["📊 Dashboard", "📦 Inventário", "🧾 Compras", "🔎 Pesquisa de produto", "💵 Fiados / Não faturados", "🧠 IA de reposição", "⚠️ Alertas"]
-NAV_LABELS = {"📊 Dashboard":"Visão geral", "📦 Inventário":"Inventário", "🧾 Compras":"Compras", "🔎 Pesquisa de produto":"Produtos", "💵 Fiados / Não faturados":"A receber", "🧠 IA de reposição":"Reposição", "⚠️ Alertas":"Alertas"}
+NAV_LABELS = {"📊 Dashboard":"Visão geral", "📦 Inventário":"Inventário", "🧾 Compras":"Compras", "🔎 Pesquisa de produto":"Consultar", "💵 Fiados / Não faturados":"A receber", "🧠 IA de reposição":"Reposição", "⚠️ Alertas":"Alertas"}
 if st.session_state.nav_tab not in NAV_OPTS:
     st.session_state.nav_tab = "📊 Dashboard"
 
@@ -3487,103 +3506,59 @@ elif nav == "💵 Fiados / Não faturados":
 
 elif nav == "🔎 Pesquisa de produto":
     st.markdown(
-        """
-<div class="section-title">🔎 Pesquisa de produto – baseado no FIFO</div>
-<div class="section-sub">Digite parte do nome, apelido ou palavra-chave. Ex.: <b>fone</b>, <b>mouse</b>, <b>iphone</b>. Os itens com estoque aparecem primeiro.</div>
-""",
+        '<div class="consult-hero"><div class="consult-hero-title">Consultar</div>'
+        '<div class="consult-hero-sub">Busque um produto para conferir estoque, custos, vendas e todo o seu histórico.</div></div>',
         unsafe_allow_html=True,
     )
-
-    col_voltar, _ = st.columns([1, 5])
-    with col_voltar:
-        if st.button("← Voltar", key="btn_voltar_pesquisa"):
-            st.session_state["_nav_pending"] = st.session_state.get("voltar_para_tab", "📊 Dashboard")
-            st.rerun()
-
-    if df_fifo.empty and df_estoque.empty:
-        ui_info("Sem dados de estoque ou vendas para pesquisar.")
+    produtos_estoque = df_estoque["PRODUTO"].tolist() if not df_estoque.empty else []
+    produtos_vendas = df_fifo["PRODUTO"].tolist() if not df_fifo.empty else []
+    produtos_compras = df_compras["PRODUTO"].dropna().astype(str).tolist()
+    todos_produtos = sorted(set(produtos_estoque) | set(produtos_vendas) | set(produtos_compras) | set(catalogo))
+    if "busca_produto_digitada" not in st.session_state:
+        st.session_state["busca_produto_digitada"] = ""
+    busca_produto = st.text_input(
+        "Buscar produto",
+        placeholder="Digite o nome do produto e pressione Enter",
+        key="busca_produto_digitada",
+        label_visibility="collapsed",
+    )
+    if not busca_produto.strip():
+        st.session_state.produto_pesquisa = None
+        st.session_state["consulta_veio_de_link"] = False
+        ui_caption("Ex.: fone, smartwatch, cabo iphone. Você pode pesquisar por qualquer parte do nome. Use aspas para buscar uma frase exata.")
     else:
-        produtos_estoque = df_estoque["PRODUTO"].unique().tolist() if not df_estoque.empty else []
-        produtos_vendas = df_fifo["PRODUTO"].unique().tolist() if not df_fifo.empty else []
-        produtos_compras = df_compras["PRODUTO"].dropna().astype(str).unique().tolist() if "PRODUTO" in df_compras.columns else []
-        todos_produtos = sorted(set(produtos_estoque) | set(produtos_vendas) | set(produtos_compras) | set(catalogo))
-
-        busca_inicial = ""
-        if st.session_state.get("produto_pesquisa"):
-            busca_inicial = str(st.session_state.get("produto_pesquisa"))
-
-        col_busca, col_ajuda = st.columns([5, 2])
-        with col_busca:
-            busca_produto = st.text_input(
-                "Buscar produto",
-                value=busca_inicial if not st.session_state.get("busca_produto_digitada") else st.session_state.get("busca_produto_digitada", ""),
-                placeholder='Ex.: fone, cabo iphone, "fone kz"',
-                help='Busca normal: fone kz | Busca exata: "fone kz"',
-                key="busca_produto_digitada",
-            )
-        with col_ajuda:
-            ui_caption('Use aspas para frase exata. Ex.: "fone kz"')
-
-        resultado_busca = buscar_produtos_relacionados(
-            busca_produto,
-            todos_produtos,
-            estoque_atual_map,
-            limite=max(1000, len(todos_produtos))
-        )
-
-        if resultado_busca.empty:
-            ui_warning("Nada apareceu nessa busca. Tenta uma palavra mais curta ou mais genérica.")
-            prod_sel = "(selecione)"
+        encontrados, sugestoes = consultar_catalogo(busca_produto,todos_produtos,estoque_atual_map)
+        normal_busca = normalize_name(busca_produto.strip().strip('"'))
+        selecionado = None
+        # Link de qualquer tabela abre exatamente o item solicitado, inclusive sem estoque.
+        anterior = st.session_state.get("produto_pesquisa")
+        if anterior in encontrados and normalize_name(anterior)==normal_busca:
+            selecionado = anterior
+        elif busca_produto.strip().strip('"') in encontrados:
+            selecionado = busca_produto.strip().strip('"')
         else:
-            qtd_match = len(resultado_busca)
-            qtd_com_estoque = int((resultado_busca["ESTOQUE"] > 0).sum())
-
-            if not str(busca_produto or "").strip():
-                soma_custo = float(df_estoque["VALOR_ESTOQUE"].sum()) if not df_estoque.empty else 0.0
-            else:
-                produtos_com_estoque = resultado_busca.loc[resultado_busca["ESTOQUE"] > 0, "PRODUTO"]
-                df_custos = df_estoque[df_estoque["PRODUTO"].isin(produtos_com_estoque)]
-                soma_custo = float(df_custos["VALOR_ESTOQUE"].sum()) if not df_custos.empty else 0.0
-
-            ui_caption(
-                f"{qtd_match} produto(s) encontrado(s) • "
-                f"{qtd_com_estoque} com estoque agora • "
-                f"Custo dos encontrados: {format_reais(soma_custo)}"
-            )
-
-            top_atalhos = resultado_busca.head(8)["PRODUTO"].tolist()
-            if top_atalhos:
-                st.markdown("**Achados mais prováveis**")
-                cols = st.columns(min(4, len(top_atalhos)))
-                escolhido_atalho = None
-                for i, prod in enumerate(top_atalhos):
-                    with cols[i % len(cols)]:
-                        estoque_txt = int(round(float(estoque_atual_map.get(prod, 0) or 0)))
-                        rotulo_btn = f"{prod[:34]}{'…' if len(prod) > 34 else ''} ({estoque_txt})"
-                        if st.button(rotulo_btn, key=f"atalho_busca_{i}", use_container_width=True):
-                            escolhido_atalho = prod
-                if escolhido_atalho:
-                    st.session_state.produto_pesquisa = escolhido_atalho
-
-            opcoes_filtradas = resultado_busca["PRODUTO"].tolist()
-            idx_default = 0
-            atual = st.session_state.get("produto_pesquisa")
-            if atual in opcoes_filtradas:
-                idx_default = opcoes_filtradas.index(atual)
-
-            prod_sel = st.selectbox(
-                "Produto encontrado",
-                options=opcoes_filtradas,
-                index=idx_default,
-                format_func=lambda p: label_produto_busca(p, estoque_atual_map),
-                help="A lista já vem ordenada com quem tem estoque primeiro e sem estoque por último.",
-            )
-
-        if prod_sel and prod_sel != "(selecione)":
-            st.session_state.produto_pesquisa = prod_sel
-            render_product_details(prod_sel, busca_produto, todos_produtos, df_fifo, df_estoque, df_compras, estoque_atual_map)
+            correspondencia = [p for p in encontrados if normalize_name(p)==normal_busca]
+            if len(correspondencia)==1:
+                selecionado = correspondencia[0]
+            elif len(encontrados)==1:
+                selecionado = encontrados[0]
+        if selecionado:
+            st.session_state.produto_pesquisa = selecionado
+            origem = st.session_state.get("voltar_para_tab","📊 Dashboard")
+            if st.session_state.get("consulta_veio_de_link",False) and origem in NAV_OPTS and origem != "🔎 Pesquisa de produto":
+                if st.button("← Voltar à tela anterior",key="btn_voltar_pesquisa"):
+                    st.session_state["_nav_pending"] = origem
+                    st.rerun()
+            render_product_details(selecionado,busca_produto,todos_produtos,df_fifo,df_estoque,df_compras,estoque_atual_map)
+        elif encontrados:
+            st.session_state.produto_pesquisa = None
+            render_resultados_consulta(encontrados,df_fifo,df_estoque,df_compras)
         else:
-            ui_info("Digite algo para filtrar e escolha um produto para ver os detalhes baseados no FIFO.")
+            st.session_state.produto_pesquisa = None
+            ui_info("Nenhum produto encontrado com todos os termos digitados. Tente uma palavra mais curta ou outro nome.")
+            if sugestoes:
+                render_resultados_consulta(sugestoes,df_fifo,df_estoque,df_compras,sugestao=True)
+
 
 elif nav == "⚠️ Alertas":
     st.markdown(
