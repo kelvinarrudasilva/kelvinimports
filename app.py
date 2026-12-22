@@ -449,29 +449,21 @@ html body :is([data-testid="stTextInput"],.stTextInput) input[placeholder^="Digi
 html body :is([data-testid="stTextInput"],.stTextInput):has(input[placeholder^="Digite o nome do produto"]) :is([data-baseweb="input"],[data-baseweb="base-input"]):focus-within{
   border-color:#72C7FF!important;outline:2px solid #72C7FF!important;outline-offset:-2px;
 }
-.consult-results-title{font-size:17px;font-weight:750;color:#F4F7FC;display:flex;align-items:center;justify-content:space-between;gap:8px;margin:13px 0 8px;}
-.consult-results-title span{font-size:12px;color:#B9C6D7;font-weight:500;}
-.consult-results{display:grid;gap:7px;max-height:min(610px,68vh);overflow:auto;padding:1px 4px 3px 1px;scrollbar-color:#56718D #101824;scrollbar-width:thin;}
-a.consult-result{display:grid;grid-template-columns:minmax(0,2fr) minmax(0,2fr) 18px;align-items:center;gap:12px;padding:13px 15px;background:#141D2B;border:1px solid #344359;border-radius:10px;text-decoration:none!important;color:#F4F7FC!important;box-sizing:border-box;}
-a.consult-result:hover,a.consult-result:focus-visible{background:#20344C;border-color:#72C7FF;color:#FFF!important;}
-.consult-result-name{font-weight:700;font-size:13.5px;line-height:1.4;color:#F4F7FC!important;overflow-wrap:anywhere;}
-.consult-result-meta{display:grid;grid-template-columns:1.25fr 1fr .85fr;align-items:center;gap:12px;font-size:13px;min-width:0;}
-.consult-result-meta>span{min-width:0;overflow-wrap:anywhere;}
-.consult-result-meta small{display:block;font-size:10.5px;color:#B9C6D7!important;margin-bottom:4px;}
-.consult-result-meta b{display:block;font-size:13px;font-variant-numeric:tabular-nums;color:#F4F7FC!important;}
 .consult-result-stock{display:inline-flex;align-items:center;justify-content:center;border:1px solid #43536A;border-radius:7px;padding:6px 8px;font-size:11.5px;font-weight:700;line-height:1.3;text-align:center;}
 .consult-stock-yes{background:#183D31;color:#A5F0CB!important;border-color:#386655;}
 .consult-stock-no{background:#49252F;color:#FFC4C9!important;border-color:#74414A;}
-.consult-result-arrow{font-size:25px;color:#72C7FF!important;text-align:right;}
+/* Escolha secundária compacta, sem tirar espaço da ficha e dos números. */
+html body [data-testid="stExpander"]:has([data-testid="stSelectbox"]) details:has([data-testid="stSelectbox"]){
+  border-color:#344359!important;
+}
+html body .st-key-consulta_produto_selecionado{
+  max-width:720px;
+}
 .consult-ficha{display:flex;justify-content:space-between;gap:12px;align-items:center;flex-wrap:wrap;background:#141D2B;border:1px solid #3C516C;border-radius:12px;padding:17px 19px;margin:9px 0 2px;}
 .consult-ficha>div{min-width:0;flex:1 1 270px;}
 .consult-ficha-kicker{font-size:10px;font-weight:700;letter-spacing:.09em;text-transform:uppercase;color:#72C7FF;}
 .consult-ficha-title{font-size:clamp(17px,2vw,25px);font-weight:780;color:#FFF;line-height:1.3;margin-top:4px;overflow-wrap:anywhere;}
 @media(max-width:720px){
-  a.consult-result{grid-template-columns:minmax(0,1fr) 18px;gap:8px;padding:12px 10px;}
-  .consult-result-name{grid-column:1;grid-row:1;}
-  .consult-result-meta{grid-column:1;grid-row:2;grid-template-columns:1.1fr 1fr .8fr;gap:8px;font-size:12px;}
-  .consult-result-arrow{grid-column:2;grid-row:1 / span 2;}
   .consult-hero{padding:14px;}
   .consult-ficha{padding:13px;}
   .consult-result-stock{font-size:10.5px;padding:5px 6px;}
@@ -2178,35 +2170,91 @@ def classificar_reposicao(row, alvo_dias=30, lead_time=10, seguranca=0.20):
 
 
 def consultar_catalogo(consulta, produtos, estoque_map):
-    """Busca estrita por termos; correspondência exata tem prioridade, mesmo sem estoque."""
+    """Ordena por relevância textual antes de usar disponibilidade como desempate.
+    As aproximações de grafia só entram quando nenhum termo compatível foi achado.
+    """
     original = str(consulta or "").strip()
-    exata = len(original) >= 2 and original.startswith('"') and original.endswith('"')
-    termo = normalize_name(original[1:-1] if exata else original)
+    frase_exata = len(original) >= 2 and original.startswith('"') and original.endswith('"')
+    termo = normalize_name(original[1:-1] if frase_exata else original)
     if not termo:
         return [], []
     termos = termo.split()
+    compacta = "".join(termos)
     encontrados, sugestoes = [], []
     for prod in sorted(set(str(p) for p in produtos if pd.notna(p))):
         nome = normalize_name(prod)
         if not nome:
             continue
+        tokens = nome.split()
         estoque = float(estoque_map.get(prod, 0) or 0)
-        match = termo in nome if exata else all(t in nome for t in termos)
+        igual = nome == termo
+        frase = termo in nome
+        frase_palavras = bool(re.search(r"(?<![a-z0-9])"+re.escape(termo)+r"(?![a-z0-9])",nome))
+        junto = len(compacta)>=3 and compacta in "".join(tokens)
+        todos_termos = all(t in nome for t in termos)
+        match = frase if frase_exata else igual or todos_termos or junto
         if match:
-            score = (1000 if nome == termo else 200 if termo in nome else 100)
-            score += 20 if nome.startswith(termo) else 0
-            score += SequenceMatcher(None, termo, nome).ratio() * 10
+            if igual:
+                # Nome exato deve ganhar, inclusive se estiver esgotado.
+                score = 10000.0
+            else:
+                score = 400.0 if frase_palavras else 300.0 if frase else 230.0 if junto else 200.0
+                exatos = sum(t in tokens for t in termos)/len(termos)
+                prefixos = sum(any(p.startswith(t) for p in tokens) for t in termos)/len(termos)
+                score += 80*exatos + 25*prefixos
+                score += 45 if nome.startswith(termo) else 0
+                score += 30*SequenceMatcher(None,termo,nome).ratio()
             encontrados.append((prod, score, estoque))
-        elif not exata and len(termo) >= 3:
-            # Sugestões de grafia somente quando não há resultados diretos.
-            tokens = nome.split()
-            similaridades = [max((SequenceMatcher(None, t, p).ratio() for p in tokens), default=0) for t in termos]
-            if similaridades and min(similaridades) >= .68:
-                sugestoes.append((prod, sum(similaridades)/len(similaridades), estoque))
-    chave = lambda x: (-x[1], -int(x[2] > 0), -x[2], x[0])
+        elif not frase_exata and len(compacta)>=3:
+            # Pequenos erros de digitação: exigir semelhança de todos os termos,
+            # e não abrir um produto sem evidência suficiente de correspondência.
+            similaridades = []
+            for t in termos:
+                if t in nome:
+                    similaridades.append(1.0)
+                elif len(t)<=2:
+                    similaridades.append(0.0)
+                else:
+                    similaridades.append(max((SequenceMatcher(None,t,p).ratio() for p in tokens),default=0))
+            media = sum(similaridades)/len(similaridades)
+            limiar = .74 if len(termos)==1 else .79
+            if min(similaridades)>=.66 and media>=limiar:
+                score = media*100 + 15*SequenceMatcher(None,termo,nome).ratio()
+                sugestoes.append((prod,score,estoque))
+    chave = lambda x: (-x[1], -int(x[2]>0), -x[2], x[0])
     encontrados.sort(key=chave)
     sugestoes.sort(key=chave)
     return [p for p,_,_ in encontrados], [p for p,_,_ in sugestoes[:8]] if not encontrados else []
+
+
+def escolher_resultado_consulta(busca, candidatos, estoque_map):
+    """Abre o primeiro candidato sem clique; conserva trocas manuais até uma nova busca."""
+    chave = "consulta_produto_selecionado"
+    termo_atual = str(busca).strip()
+    anterior = st.session_state.get("consulta_ultima_busca")
+    # O nome digitado e o produto visualizado são estados independentes.
+    # Ao pesquisar outro termo, a escolha antiga não pode sobrescrever o novo ranking.
+    if anterior != termo_atual or st.session_state.get(chave) not in candidatos:
+        st.session_state.pop(chave,None)
+    st.session_state["consulta_ultima_busca"] = termo_atual
+    if not candidatos:
+        return None
+    if len(candidatos)==1:
+        return candidatos[0]
+    # Uma única linha pequena; o usuário só abre se o melhor resultado não servir.
+    with st.expander(f"Outras opções · {len(candidatos)-1}",expanded=False):
+        def label_opcao(prod):
+            qtd = numero_br(estoque_map.get(prod,0) or 0)
+            return f"{prod}  ·  {qtd} em estoque"
+        selecionado = st.selectbox(
+            "Escolher outro produto",
+            candidatos,
+            index=0,
+            key=chave,
+            format_func=label_opcao,
+            label_visibility="collapsed",
+        )
+    return selecionado
 
 
 def compras_validas_consulta(compras):
@@ -2255,42 +2303,6 @@ def resumo_vendas_consulta(v):
     return {"qtd":qtd,"registros":len(v),"total":total,"custo":float(v["CUSTO_TOTAL"].sum()),
             "lucro":float(v["LUCRO"].sum()),"recebido":float(v["RECEBIDO"].sum()),
             "a_receber":float(v["A_RECEBER"].sum()),"preco_medio":total/qtd if qtd > 0 else np.nan}
-
-
-def _consulta_link(prod):
-    origem = st.session_state.get("nav_tab","🔎 Pesquisa de produto")
-    return f"?produto={quote(str(prod),safe='')}&amp;origem={quote(str(origem),safe='')}"
-
-
-def render_resultados_consulta(nomes, df_fifo, df_estoque, df_compras, sugestao=False):
-    """Lista clicável com custo e estoque, sem exigir outro seletor."""
-    c = compras_validas_consulta(df_compras)
-    ultimo = c.drop_duplicates("PRODUTO",keep="last").set_index("PRODUTO")["CUSTO UNITÁRIO"].to_dict()
-    if not df_estoque.empty:
-        disponiveis = df_estoque.set_index("PRODUTO")["SALDO_QTD"].to_dict()
-    else:
-        disponiveis = {}
-    vendidos = df_fifo.groupby("PRODUTO")["QTD"].sum().to_dict() if not df_fifo.empty else {}
-    st.markdown(
-        f'<div class="consult-results-title">{"Produtos parecidos" if sugestao else "Resultados da busca"}'
-        f'<span>{len(nomes)} {"sugestão(ões)" if sugestao else "produto(s)"}</span></div>',
-        unsafe_allow_html=True,
-    )
-    rows = []
-    for prod in nomes:
-        qtd = float(disponiveis.get(prod,0))
-        custo = ultimo.get(prod,np.nan)
-        badge = "consult-stock-yes" if qtd > 0 else "consult-stock-no"
-        rows.append(
-            f'<a class="consult-result" href="{_consulta_link(prod)}" target="_self" '
-            f'aria-label="Consultar {_attr_safe(prod)}">'
-            f'<div class="consult-result-name">{_safe(prod)}</div>'
-            f'<div class="consult-result-meta"><span class="consult-result-stock {badge}">{numero_br(qtd)} em estoque</span>'
-            f'<span><small>Último custo</small><b>{format_reais(custo)}</b></span>'
-            f'<span><small>Vendidas</small><b>{numero_br(vendidos.get(prod,0))} un.</b></span></div>'
-            f'<span class="consult-result-arrow" aria-hidden="true">›</span></a>'
-        )
-    st.markdown('<div class="consult-results">'+''.join(rows)+'</div>',unsafe_allow_html=True)
 
 
 def tabela_consulta(df, chave, moeda=(), inteiros=(), datas=()):
@@ -2654,6 +2666,8 @@ try:
     if qp_prod:
         st.session_state.produto_pesquisa = str(qp_prod)
         st.session_state.busca_produto_digitada = str(qp_prod)
+        st.session_state.pop("consulta_ultima_busca",None)
+        st.session_state.pop("consulta_produto_selecionado",None)
         st.session_state.voltar_para_tab = str(qp_origem) if qp_origem else st.session_state.get("nav_tab", "📊 Dashboard")
         st.session_state["consulta_veio_de_link"] = st.session_state.voltar_para_tab != "🔎 Pesquisa de produto"
         st.session_state["_nav_pending"] = "🔎 Pesquisa de produto"
@@ -3507,7 +3521,7 @@ elif nav == "💵 Fiados / Não faturados":
 elif nav == "🔎 Pesquisa de produto":
     st.markdown(
         '<div class="consult-hero"><div class="consult-hero-title">Consultar</div>'
-        '<div class="consult-hero-sub">Busque um produto para conferir estoque, custos, vendas e todo o seu histórico.</div></div>',
+        '<div class="consult-hero-sub">Digite o nome do produto para abrir sua ficha de estoque, custos, vendas e histórico.</div></div>',
         unsafe_allow_html=True,
     )
     produtos_estoque = df_estoque["PRODUTO"].tolist() if not df_estoque.empty else []
@@ -3525,24 +3539,21 @@ elif nav == "🔎 Pesquisa de produto":
     if not busca_produto.strip():
         st.session_state.produto_pesquisa = None
         st.session_state["consulta_veio_de_link"] = False
-        ui_caption("Ex.: fone, smartwatch, cabo iphone. Você pode pesquisar por qualquer parte do nome. Use aspas para buscar uma frase exata.")
+        st.session_state.pop("consulta_ultima_busca",None)
+        st.session_state.pop("consulta_produto_selecionado",None)
+        ui_caption("Ex.: fone, smartwatch, cabo iphone. Digite e confirme para abrir o resultado mais provável. Use aspas para uma frase exata.")
     else:
         encontrados, sugestoes = consultar_catalogo(busca_produto,todos_produtos,estoque_atual_map)
-        normal_busca = normalize_name(busca_produto.strip().strip('"'))
-        selecionado = None
-        # Link de qualquer tabela abre exatamente o item solicitado, inclusive sem estoque.
-        anterior = st.session_state.get("produto_pesquisa")
-        if anterior in encontrados and normalize_name(anterior)==normal_busca:
-            selecionado = anterior
-        elif busca_produto.strip().strip('"') in encontrados:
-            selecionado = busca_produto.strip().strip('"')
-        else:
-            correspondencia = [p for p in encontrados if normalize_name(p)==normal_busca]
-            if len(correspondencia)==1:
-                selecionado = correspondencia[0]
-            elif len(encontrados)==1:
-                selecionado = encontrados[0]
-        if selecionado:
+        candidatos = encontrados or sugestoes
+        # O nome literal digitado (ou enviado por um link) prevalece sobre nomes
+        # que coincidem somente após normalização.
+        literal = busca_produto.strip().strip('"')
+        if literal in candidatos:
+            candidatos = [literal] + [p for p in candidatos if p!=literal]
+        if candidatos:
+            if not encontrados:
+                ui_caption("Correspondência aproximada: confira o nome e o modelo antes de usar os valores.")
+            selecionado = escolher_resultado_consulta(busca_produto,candidatos,estoque_atual_map)
             st.session_state.produto_pesquisa = selecionado
             origem = st.session_state.get("voltar_para_tab","📊 Dashboard")
             if st.session_state.get("consulta_veio_de_link",False) and origem in NAV_OPTS and origem != "🔎 Pesquisa de produto":
@@ -3550,14 +3561,11 @@ elif nav == "🔎 Pesquisa de produto":
                     st.session_state["_nav_pending"] = origem
                     st.rerun()
             render_product_details(selecionado,busca_produto,todos_produtos,df_fifo,df_estoque,df_compras,estoque_atual_map)
-        elif encontrados:
-            st.session_state.produto_pesquisa = None
-            render_resultados_consulta(encontrados,df_fifo,df_estoque,df_compras)
         else:
             st.session_state.produto_pesquisa = None
-            ui_info("Nenhum produto encontrado com todos os termos digitados. Tente uma palavra mais curta ou outro nome.")
-            if sugestoes:
-                render_resultados_consulta(sugestoes,df_fifo,df_estoque,df_compras,sugestao=True)
+            st.session_state.pop("consulta_ultima_busca",None)
+            st.session_state.pop("consulta_produto_selecionado",None)
+            ui_info("Nenhum produto encontrado. Tente outra palavra ou parte do nome.")
 
 
 elif nav == "⚠️ Alertas":
