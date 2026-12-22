@@ -2170,8 +2170,9 @@ def classificar_reposicao(row, alvo_dias=30, lead_time=10, seguranca=0.20):
 
 
 def consultar_catalogo(consulta, produtos, estoque_map):
-    """Ordena por relevância textual antes de usar disponibilidade como desempate.
-    As aproximações de grafia só entram quando nenhum termo compatível foi achado.
+    """Depois de filtrar os nomes compatíveis, ordena do maior para o menor estoque.
+    O nome exato abre o próprio produto mesmo sem estoque; em igualdade de
+    quantidades, a relevância textual desempata. Sugestões também seguem o estoque.
     """
     original = str(consulta or "").strip()
     frase_exata = len(original) >= 2 and original.startswith('"') and original.endswith('"')
@@ -2221,9 +2222,10 @@ def consultar_catalogo(consulta, produtos, estoque_map):
             if min(similaridades)>=.66 and media>=limiar:
                 score = media*100 + 15*SequenceMatcher(None,termo,nome).ratio()
                 sugestoes.append((prod,score,estoque))
-    chave = lambda x: (-x[1], -int(x[2]>0), -x[2], x[0])
-    encontrados.sort(key=chave)
-    sugestoes.sort(key=chave)
+    # A relevância identifica candidatos; estoque disponível define a ordem.
+    # A exceção é o nome completo exato, para não abrir modelo diferente.
+    encontrados.sort(key=lambda x: (-int(x[1]>=10000), -x[2], -x[1], x[0]))
+    sugestoes.sort(key=lambda x: (-x[2], -x[1], x[0]))
     return [p for p,_,_ in encontrados], [p for p,_,_ in sugestoes[:8]] if not encontrados else []
 
 
@@ -2242,7 +2244,7 @@ def escolher_resultado_consulta(busca, candidatos, estoque_map):
     if len(candidatos)==1:
         return candidatos[0]
     # Uma única linha pequena; o usuário só abre se o melhor resultado não servir.
-    with st.expander(f"Outras opções · {len(candidatos)-1}",expanded=False):
+    with st.expander(f"Outras opções · {len(candidatos)-1} · por estoque",expanded=False):
         def label_opcao(prod):
             qtd = numero_br(estoque_map.get(prod,0) or 0)
             return f"{prod}  ·  {qtd} em estoque"
@@ -3541,7 +3543,7 @@ elif nav == "🔎 Pesquisa de produto":
         st.session_state["consulta_veio_de_link"] = False
         st.session_state.pop("consulta_ultima_busca",None)
         st.session_state.pop("consulta_produto_selecionado",None)
-        ui_caption("Ex.: fone, smartwatch, cabo iphone. Digite e confirme para abrir o resultado mais provável. Use aspas para uma frase exata.")
+        ui_caption("Ex.: fone, smartwatch, cabo iphone. Os resultados aparecem do maior para o menor estoque. O nome exato tem prioridade.")
     else:
         encontrados, sugestoes = consultar_catalogo(busca_produto,todos_produtos,estoque_atual_map)
         candidatos = encontrados or sugestoes
