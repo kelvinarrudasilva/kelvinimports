@@ -6,761 +6,237 @@ from urllib.parse import quote
 import re
 import unicodedata
 import html
+import os
 from difflib import SequenceMatcher
 
 # --------------------------------------------------
 # CONFIG BÁSICA
 # --------------------------------------------------
 st.set_page_config(
-    page_title="Loja Importados – Dashboard FIFO",
+    page_title="Kelvin Imports — Gestão da Loja",
+    page_icon="📦",
     layout="wide",
     initial_sidebar_state="collapsed"
 )
 
 # URL da sua planilha (gravado)
-URL_PLANILHA = "https://docs.google.com/spreadsheets/d/1TsRjsfw1TVfeEWBBvhKvsGQ5YUCktn2b/export?format=xlsx"
+URL_PLANILHA = os.environ.get("KELVIN_PLANILHA_URL", "https://docs.google.com/spreadsheets/d/1TsRjsfw1TVfeEWBBvhKvsGQ5YUCktn2b/export?format=xlsx")
 
 # custo unitário máximo plausível (acima disso é dado zoado)
 CUSTO_MAX_PLAUSIVEL = 500.0
 
 # --------------------------------------------------
-# ESTILO GLOBAL (CSS) – preto básico, elegante, sem neon
+# IDENTIDADE VISUAL — Kelvin Imports, tema areia / petróleo / cobre
 # --------------------------------------------------
 GLOBAL_CSS = """
 <style>
 :root{
-  --bg:#06070a;
-  --bg-page:#06070a;
-  --bg-elev:#0b0f14;
-  --bg-card:#0f141b;
-  --bg-card-soft:#111821;
-  --bg-card-2:#151d27;
-  --border-soft:#1f2937;
-  --border-strong:#2d3a4b;
-  --accent:#22c55e;
-  --accent-soft:#2dd4bf;
-  --accent-blue:#60a5fa;
-  --accent-warm:#f59e0b;
-  --text:#eef2f7;
-  --muted:#94a3b8;
+  --bg:#F4F5F1;
+  --surface:#FFFFFF;
+  --surface-2:#F8FAF7;
+  --ink:#18373D;
+  --muted:#60746F;
+  --line:#DCE5DF;
+  --navy:#123F46;
+  --petrol:#176A6B;
+  --petrol-soft:#E3F0EA;
+  --copper:#B96343;
+  --copper-soft:#F8E9DF;
+  --green:#287753;
+  --amber:#9A6212;
+  --red:#B14345;
+  --shadow:0 8px 28px rgba(27,62,57,.07);
 }
-
-html, body, [class*="css"] {
-  background:
-    radial-gradient(circle at top left, rgba(45,212,191,.08), transparent 26%),
-    radial-gradient(circle at top right, rgba(96,165,250,.08), transparent 24%),
-    linear-gradient(180deg, #050608 0%, #080b10 100%) !important;
-  color: var(--text) !important;
-  font-family: Inter, system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+html, body, .stApp, [data-testid="stAppViewContainer"], [data-testid="stMain"]{
+  background:var(--bg) !important; color:var(--ink) !important;
+  font-family:"Inter","Segoe UI",system-ui,-apple-system,sans-serif;
 }
-
-html, body, .stApp,
-[data-testid="stAppViewContainer"],
-[data-testid="stHeader"],
-[data-testid="stMain"],
-[data-testid="stMainBlockContainer"],
-[data-testid="stSidebar"],
-section[data-testid="stSidebar"],
-.main,
-main {
-  background-color: #06070a !important;
-  color: var(--text) !important;
+[data-testid="stHeader"]{background:rgba(244,245,241,.94)!important;backdrop-filter:blur(12px);}
+[data-testid="stSidebar"]{background:#EAF0EB!important;color:var(--ink)!important;}
+[data-testid="stMainBlockContainer"], .block-container{
+  max-width:1480px!important; padding:3.25rem 2rem 3rem!important;
 }
-
-[data-testid="stAppViewContainer"]{
-  background:
-    radial-gradient(circle at top left, rgba(45,212,191,.08), transparent 26%),
-    radial-gradient(circle at top right, rgba(96,165,250,.08), transparent 24%),
-    linear-gradient(180deg, #050608 0%, #080b10 100%) !important;
+[data-testid="stMarkdownContainer"]{color:var(--ink);}
+[data-testid="stMarkdownContainer"] h1,[data-testid="stMarkdownContainer"] h2,
+[data-testid="stMarkdownContainer"] h3,[data-testid="stMarkdownContainer"] h4{
+  color:var(--ink);letter-spacing:-.035em;
 }
-
-.stApp {
-  background: transparent !important;
-}
-
-[data-testid="stHeader"]{
-  background: rgba(6,7,10,.82) !important;
-  backdrop-filter: blur(10px);
-}
-
-section[data-testid="stSidebar"] > div{
-  background: linear-gradient(180deg, #06070a 0%, #0a0d12 100%) !important;
-}
-
-label, p, span, div, h1, h2, h3, h4, h5, h6, small {
-  color: inherit;
-}
-
-[data-testid="stMarkdownContainer"] p,
-[data-testid="stMarkdownContainer"] li,
-[data-testid="stMarkdownContainer"] span,
-.stCaption,
-label,
-.stSelectbox label,
-.stTextInput label,
-.stMultiSelect label {
-  color: var(--text) !important;
-}
-
-
-div[data-baseweb="select"] > div,
-div[data-baseweb="input"] > div,
-[data-testid="stTextInputRootElement"] > div,
-[data-testid="stNumberInputRootElement"] > div,
-[data-testid="stSelectbox"] > div,
-[data-testid="stMultiSelect"] > div {
-  background: #0c1117 !important;
-  color: var(--text) !important;
-  border-color: rgba(148,163,184,.18) !important;
-}
-
-button, .stButton > button {
-  color: var(--text) !important;
-}
-
-[data-testid="stToolbar"]{
-  background: transparent !important;
-}
-
-/* respiro extra no topo pra não ser mastigado pelo header do Streamlit */
-[data-testid="stAppViewContainer"] .main .block-container,
-[data-testid="stMainBlockContainer"]{
-  padding-top: 1.15rem !important;
-}
-
-@media (max-width: 768px){
-  [data-testid="stAppViewContainer"] .main .block-container,
-  [data-testid="stMainBlockContainer"]{
-    padding-top: 1.6rem !important;
-  }
-  .topbar{
-    margin-top: .35rem !important;
-  }
-}
-
-/* garante que a barra do app fique visualmente inteira */
+[data-testid="stCaptionContainer"],.stCaption,.stCaption p{color:var(--muted)!important;}
+[data-testid="stWidgetLabel"] p{color:var(--ink)!important;font-weight:650;font-size:13px;}
+a{color:var(--petrol);}
+hr{border:none!important;border-top:1px solid var(--line)!important;margin:1.1rem 0!important;}
+/* Marca. Sem cabeçalho fixo para recuperar área útil no celular. */
 .topbar{
-  position: relative;
-  z-index: 5;
-}
-.block-container{
-  max-width: 1600px !important;
-  padding-top: 0.8rem !important;
-  padding-right: 1.2rem !important;
-  padding-left: 1.2rem !important;
-  padding-bottom: 1.4rem !important;
-}
-
-[data-testid="stVerticalBlock"] > div:has(> .section-title){
-  margin-top: 0.35rem;
-}
-
-/* TOPO */
-.topbar {
-  display:flex;
-  align-items:center;
-  justify-content:space-between;
-  gap:18px;
-  padding:16px 20px;
-  border-radius:24px;
-  background:linear-gradient(135deg, rgba(15,20,27,.95), rgba(12,17,24,.86));
-  border:1px solid rgba(148,163,184,.16);
-  box-shadow:0 18px 45px rgba(0,0,0,.30), inset 0 1px 0 rgba(255,255,255,.03);
-  margin-bottom:14px;
+  display:flex;align-items:center;justify-content:space-between;gap:18px;
+  background:linear-gradient(113deg,#103A43,#195B5B 100%);
+  color:#fff!important;padding:19px 24px;border:1px solid #16444B;
+  border-radius:17px;box-shadow:0 12px 30px rgba(18,63,70,.15);
+  margin-bottom:.25rem;
 }
 .topbar-left{display:flex;align-items:center;gap:14px;min-width:0;}
-.logo-pill {
-  width:58px;
-  height:58px;
-  border-radius:18px;
-  background:linear-gradient(135deg, #0f172a, #162033);
-  border:1px solid rgba(96,165,250,.18);
-  display:flex;
-  align-items:center;
-  justify-content:center;
-  color:white;
-  font-weight:900;
-  font-size:22px;
-  box-shadow: inset 0 1px 0 rgba(255,255,255,.05);
-}
-.top-kicker{
-  font-size:11px;
-  letter-spacing:.18em;
-  text-transform:uppercase;
-  color:var(--accent-soft);
-  margin-bottom:3px;
-  font-weight:700;
-}
-.top-title {
-  font-size:24px;
-  font-weight:800;
-  letter-spacing:-0.04em;
-  line-height:1.05;
-}
-.top-subtitle {
-  font-size:12px;
-  color:var(--muted);
-  margin-top:4px;
-}
-.top-right-badge {
-  display:flex;
-  flex-wrap:wrap;
-  justify-content:flex-end;
-  gap:8px;
-}
-.top-chip {
-  padding:8px 12px;
-  border-radius:999px;
-  border:1px solid rgba(148,163,184,.14);
-  background:rgba(255,255,255,.03);
-  color:#dbe5f2;
-  font-size:11px;
-  backdrop-filter: blur(10px);
-}
-.top-chip span { color:var(--accent-soft); font-weight:700; }
-
-/* NAVEGAÇÃO */
-div[role="radiogroup"]{
-  gap:8px !important;
-  background:rgba(9,12,17,.82);
-  border:1px solid rgba(148,163,184,.12);
-  border-radius:18px;
-  padding:8px;
-  margin: 4px 0 16px 0;
-}
-div[role="radiogroup"] > label {
-  margin:0 !important;
-  background:transparent;
-  border:1px solid transparent;
-  border-radius:14px;
-  padding:8px 14px !important;
-  transition:all .16s ease;
-}
-div[role="radiogroup"] > label:hover {
-  background:rgba(255,255,255,.035);
-  border-color:rgba(148,163,184,.14);
-}
-div[role="radiogroup"] > label p {
-  color:#cbd5e1 !important;
-  font-weight:600;
-  font-size:13px !important;
-}
-div[role="radiogroup"] > label:has(input:checked) {
-  background:linear-gradient(135deg, rgba(45,212,191,.16), rgba(96,165,250,.13));
-  border-color:rgba(45,212,191,.28);
-  box-shadow: inset 0 1px 0 rgba(255,255,255,.04);
-}
-div[role="radiogroup"] > label:has(input:checked) p {
-  color:white !important;
-}
-
-/* KPI CARDS */
-.kpi-row {
-  display:flex;
-  gap:12px;
-  flex-wrap:wrap;
-  margin-bottom:12px;
-}
-.kpi-card {
-  flex:1 1 180px;
-  min-width:0;
-  padding:16px 16px;
-  border-radius:20px;
-  background:linear-gradient(180deg, rgba(17,24,33,.96), rgba(12,17,24,.96));
-  border:1px solid rgba(148,163,184,.12);
-  box-shadow:0 12px 28px rgba(0,0,0,.20);
-  position:relative;
-  overflow:hidden;
-  transition:transform .14s ease, border-color .14s ease, box-shadow .14s ease;
-}
-.kpi-card::before{
-  content:"";
-  position:absolute;
-  inset:0 0 auto 0;
-  height:3px;
-  background:linear-gradient(90deg, var(--accent-soft), var(--accent-blue));
-  opacity:.95;
-}
-.kpi-card:hover{
-  transform:translateY(-2px);
-  border-color:rgba(96,165,250,.24);
-  box-shadow:0 18px 34px rgba(0,0,0,.24);
-}
-.kpi-label {
-  font-size:10px;
-  text-transform:uppercase;
-  letter-spacing:0.18em;
-  color:var(--muted);
-  margin-bottom:7px;
-  font-weight:700;
-}
-.kpi-value {
-  font-size:24px;
-  font-weight:800;
-  letter-spacing:-0.03em;
-}
-.kpi-pill {
-  font-size:11px;
-  color:var(--muted);
-  margin-top:6px;
-  line-height:1.35;
-}
-
-/* SEÇÕES */
-.section-title {
-  font-size:18px;
-  font-weight:800;
-  margin:18px 0 4px 0;
-  letter-spacing:-0.02em;
-}
-.section-sub {
-  font-size:12px;
-  color:var(--muted);
-  margin-bottom:10px;
-  line-height:1.45;
-}
-
-/* BADGES */
-.badge-soft {
-  display:inline-flex;
-  align-items:center;
-  gap:4px;
-  padding:3px 8px;
-  border-radius:999px;
-  font-size:11px;
-  background:#0f172a;
-  color:#e5e7eb;
-  border:1px solid rgba(148,163,184,.12);
-}
-.badge-red { background:#3b1014; color:#fecaca; }
-.badge-yellow { background:#3a2309; color:#fde68a; }
-.badge-green { background:#0b2b1f; color:#bbf7d0; }
-
-/* INPUTS */
-[data-baseweb="base-input"],
-[data-baseweb="select"],
-.stTextInput > div > div,
-.stSelectbox > div > div {
-  background:rgba(15,20,27,.94) !important;
-  border-radius:16px !important;
-  border:1px solid rgba(148,163,184,.14) !important;
-}
-label[data-testid="stWidgetLabel"] p{
-  color:#dce4ee !important;
-  font-weight:600;
-}
-
-/* BOTÕES */
-.stButton > button{
-  border-radius:14px !important;
-  border:1px solid rgba(148,163,184,.14) !important;
-  background:linear-gradient(180deg, #111821, #0d131b) !important;
-  color:#edf2f7 !important;
-  font-weight:700 !important;
-  padding:.62rem .95rem !important;
-}
-.stButton > button:hover{
-  border-color:rgba(45,212,191,.28) !important;
-  transform:translateY(-1px);
-}
-
-/* TABELAS */
-.stDataFrame{
-  border:1px solid rgba(148,163,184,.12);
-  border-radius:18px;
-  overflow:hidden;
-}
-.stDataFrame thead tr th {
-  background:#0f172a !important;
-  color:#e5e7eb !important;
-  font-size:11px !important;
-  text-transform:uppercase;
-}
-.stDataFrame tbody tr:nth-child(odd) { background-color:#080c11; }
-.stDataFrame tbody tr:nth-child(even) { background-color:#0b1117; }
-.stDataFrame tbody tr:hover td{ background:#111b26 !important; }
-.stDataFrame td, .stDataFrame th{
-  padding:7px 10px !important;
-  font-size:12px !important;
-  line-height:1.25 !important;
-}
-
-/* HR */
-hr {
-  border:none !important;
-  height:1px !important;
-  background:linear-gradient(90deg, transparent, rgba(148,163,184,.18), transparent) !important;
-  margin:.9rem 0 !important;
-}
-
-/* TABELA HTML COMPACTA (GRID) */
-.compact-wrap{
-  width:100%;
-  overflow:auto;
-  border:1px solid rgba(148,163,184,.12);
-  border-radius:20px;
-  background:linear-gradient(180deg, rgba(12,17,24,.96), rgba(9,13,19,.96));
-  box-shadow:0 12px 28px rgba(0,0,0,.18);
-}
-.compact-grid{ width:100%; border-collapse:separate; border-spacing:0; font-size:12px; }
-.compact-grid thead th{
-  position:sticky; top:0;
-  background:#0f172a;
-  color:#dbe5f2;
-  text-transform:uppercase;
-  letter-spacing:0.12em;
-  font-size:10px;
-  padding:10px 12px;
-  border-bottom:1px solid rgba(148,163,184,.12);
-  text-align:left;
-  white-space:normal;
-}
-.compact-grid td{
-  padding:10px 12px;
-  border-bottom:1px solid rgba(148,163,184,.06);
-  vertical-align:middle;
-  white-space:normal;
-}
-.compact-grid tbody tr:nth-child(odd) td{ background:#0a0f15; }
-.compact-grid tbody tr:nth-child(even) td{ background:#0d131a; }
-.compact-grid tbody tr:hover td{ background:#131c26 !important; }
-.compact-grid .prodcell{ display:flex; align-items:center; justify-content:flex-start; gap:8px; min-width:180px; }
-.compact-grid .prodcell .prod-name{ text-align:left; }
-.compact-grid .prodcell .lens{ flex:0 0 auto; }
-.compact-grid a.lens{
-  text-decoration:none;
-  font-size:13px;
-  display:inline-flex;
-  align-items:center;
-  justify-content:center;
-  width:28px;
-  height:28px;
-  border-radius:10px;
-  background:rgba(96,165,250,.10);
-  border:1px solid rgba(96,165,250,.18);
-}
-.compact-grid a.lens:hover{ filter:brightness(1.08); transform:translateY(-1px); }
-.compact-grid .muted{ color:var(--muted); }
-
-.hint-row{display:flex;flex-wrap:wrap;gap:8px;margin:8px 0 14px 0;}
-.hint-chip{display:inline-flex;align-items:center;gap:6px;padding:7px 10px;border-radius:999px;border:1px solid rgba(148,163,184,.12);background:#0b0f15;color:#d4dbe5;font-size:12px;}
-.hint-icon,.mini-hover{
-  display:inline-flex;align-items:center;justify-content:center;
-  width:18px;height:18px;border-radius:999px;
-  background:#151515;border:1px solid #2a2a2a;color:#facc15;
-  font-size:11px;cursor:help;line-height:1;
-}
-.mini-hover{width:20px;height:20px;color:#93c5fd;border-color:#1f2937;background:#0f172a;}
-.hover-cell{display:inline-flex;align-items:center;gap:6px;}
-.help-inline{display:inline-flex;align-items:center;gap:6px;white-space:nowrap;}
-.badge-action{display:inline-flex;align-items:center;justify-content:center;padding:5px 10px;border-radius:999px;font-size:11px;font-weight:700;letter-spacing:.02em;border:1px solid transparent;white-space:nowrap;}
-.badge-buy{background:rgba(34,197,94,.14);color:#86efac;border-color:rgba(34,197,94,.28);}
-.badge-plan{background:rgba(59,130,246,.14);color:#93c5fd;border-color:rgba(59,130,246,.28);}
-.badge-test{background:rgba(168,85,247,.14);color:#d8b4fe;border-color:rgba(168,85,247,.28);}
-.badge-watch{background:rgba(245,158,11,.14);color:#fcd34d;border-color:rgba(245,158,11,.28);}
-.badge-skip{background:rgba(239,68,68,.14);color:#fca5a5;border-color:rgba(239,68,68,.28);}
-.badge-hold{background:rgba(107,114,128,.18);color:#d1d5db;border-color:rgba(107,114,128,.30);}
-.pill-soft{display:inline-flex;align-items:center;justify-content:center;padding:4px 8px;border-radius:999px;border:1px solid rgba(148,163,184,.12);background:#0b0f15;color:#d4dbe8;font-size:11px;white-space:nowrap;}
-
-@media (max-width: 900px){
-  .block-container{padding-left:.7rem !important;padding-right:.7rem !important;}
-  .topbar{flex-direction:column;align-items:flex-start;}
-  .top-right-badge{justify-content:flex-start;}
-  .top-title{font-size:20px;}
-  .kpi-value{font-size:21px;}
-}
-
-@media (max-width: 768px){
-  .topbar{
-    flex-direction:column;
-    align-items:flex-start;
-    gap:10px;
-    padding:14px 14px;
-    border-radius:18px;
-  }
-  .top-right-badge{
-    width:100%;
-    align-items:flex-start;
-  }
-  .logo-pill{
-    width:46px;
-    height:46px;
-    border-radius:14px;
-    font-size:20px;
-  }
-  .top-title{
-    font-size:18px;
-    line-height:1.15;
-  }
-}
-
-
-/* ===== FIX DEFINITIVO HEADER STREAMLIT ===== */
-header[data-testid="stHeader"]{
-  height: 0 !important;
-  min-height: 0 !important;
-  background: transparent !important;
-  border: 0 !important;
-  visibility: hidden !important;
-}
-
-[data-testid="stToolbar"]{
-  right: 10px !important;
-  top: 10px !important;
-  background: transparent !important;
-}
-
-[data-testid="stDecoration"]{
-  display: none !important;
-}
-
-[data-testid="stAppViewContainer"]{
-  background:
-    radial-gradient(circle at top left, rgba(45,212,191,.08), transparent 26%),
-    radial-gradient(circle at top right, rgba(96,165,250,.08), transparent 24%),
-    linear-gradient(180deg, #050608 0%, #080b10 100%) !important;
-  padding-top: var(--safe-top-desktop) !important;
-}
-
-[data-testid="stAppViewContainer"] > .main{
-  padding-top: 0 !important;
-}
-
-.block-container{
-  max-width: 100% !important;
-  padding-top: 0.35rem !important;
-  padding-left: 12px !important;
-  padding-right: 12px !important;
-  padding-bottom: 2rem !important;
-}
-
-/* ===== TOPO PREMIUM ===== */
-.topbar{
-  position: sticky;
-  top: 10px;
-  z-index: 30;
-  display:flex;
-  align-items:center;
-  justify-content:space-between;
-  gap:18px;
-  padding:16px 20px;
-  margin: 0 0 18px 0 !important;
-  border-radius:22px;
-  background: linear-gradient(90deg, rgba(8,13,20,.94) 0%, rgba(8,17,30,.92) 52%, rgba(8,13,20,.94) 100%);
-  border:1px solid rgba(96,165,250,.14);
-  box-shadow:
-    0 10px 30px rgba(0,0,0,.32),
-    inset 0 1px 0 rgba(255,255,255,.03);
-  backdrop-filter: var(--header-blur);
-  -webkit-backdrop-filter: var(--header-blur);
-  overflow: hidden;
-  animation: topbarSlide .45s ease-out both;
-}
-.topbar::before{
-  content:"";
-  position:absolute;
-  inset:0;
-  background:
-    linear-gradient(120deg, rgba(34,211,238,.05), transparent 22%, transparent 78%, rgba(96,165,250,.05)),
-    radial-gradient(circle at top left, rgba(45,212,191,.10), transparent 24%);
-  pointer-events:none;
-}
-.topbar > *{
-  position: relative;
-  z-index: 1;
-}
 .logo-pill{
-  width:54px;
-  height:54px;
-  border-radius:18px;
-  background: linear-gradient(180deg, #12213e 0%, #0f172a 100%);
-  border:1px solid rgba(96,165,250,.22);
-  box-shadow: inset 0 1px 0 rgba(255,255,255,.04);
+  display:grid;place-items:center;width:50px;height:50px;flex:0 0 50px;
+  border:1px solid rgba(255,255,255,.26);border-radius:12px;
+  background:#F5E2CE;color:#174249!important;font-size:20px;font-weight:850;letter-spacing:-1.5px;
 }
-.top-title{
-  font-size:19px;
-  font-weight:800;
-  line-height:1.08;
+.top-kicker{font-weight:720;font-size:10px;letter-spacing:.14em;text-transform:uppercase;color:#F1C5A7!important;}
+.top-title{font-size:26px;font-weight:800;letter-spacing:-.04em;line-height:1.14;color:white!important;}
+.top-subtitle{font-size:12px;color:#D5E6E1!important;margin-top:4px;}
+.top-right-badge{display:flex;align-items:center;gap:8px;flex-wrap:wrap;justify-content:flex-end;}
+.top-chip{display:inline-flex;align-items:center;gap:7px;padding:7px 11px;border-radius:8px;
+  color:#E5F2EC!important;font-size:11px;font-weight:550;border:1px solid rgba(255,255,255,.22);white-space:nowrap;}
+.top-chip span{color:#fff!important;font-weight:720;}
+.sync-info{display:flex;align-items:center;gap:7px;flex-wrap:wrap;font-size:12px;color:var(--muted);line-height:1.4;padding:8px 0;}
+.sync-dot{height:8px;width:8px;background:#28835E;border-radius:50%;display:inline-block;flex:0 0 8px;}
+.sync-info b{color:var(--ink);font-weight:650;}
+/* Navegação: menos enfeite, mais espaço para o trabalho. */
+div[role="radiogroup"]{display:flex!important;flex-wrap:wrap!important;gap:5px!important;
+  background:var(--surface)!important;border:1px solid var(--line)!important;
+  padding:6px!important;border-radius:12px!important;box-shadow:var(--shadow);margin-bottom:2px;}
+div[role="radiogroup"] > label{background:transparent;border:1px solid transparent!important;
+  border-radius:8px!important;padding:8px 12px!important;margin:0!important;min-height:37px;}
+div[role="radiogroup"] > label:hover{background:#EDF4EE!important;}
+div[role="radiogroup"] > label p{color:var(--ink)!important;font-weight:650;font-size:13px;}
+div[role="radiogroup"] > label:has(input:checked){background:var(--navy)!important;border-color:var(--navy)!important;}
+div[role="radiogroup"] > label:has(input:checked) p,
+div[role="radiogroup"] > label:has(input:checked) span{color:white!important;}
+/* Cartões: hierarquia simples, moeda tabular, foco em resultado. */
+.kpi-row{display:grid;grid-template-columns:repeat(auto-fit,minmax(190px,1fr));gap:12px;margin:6px 0 14px;}
+.kpi-card{
+  background:var(--surface);border:1px solid var(--line);border-radius:13px;
+  padding:17px 16px 16px;min-width:0;min-height:108px;position:relative;
+  box-shadow:var(--shadow);overflow:hidden;box-sizing:border-box;
 }
-.top-subtitle{
-  font-size:12px;
-  color:#a7b1c2;
-  margin-top:4px;
+.kpi-card::before{content:"";position:absolute;top:0;left:0;right:0;height:3px;background:#B4CFC3;}
+.kpi-card.kpi-primary::before{background:var(--petrol);}
+.kpi-card.kpi-primary{background:#EAF3EB;border-color:#D3E4D7;}
+.kpi-card.kpi-warm::before{background:var(--copper);}
+.kpi-card.kpi-danger::before{background:var(--red);}
+.kpi-label{color:var(--muted);font-size:11px;font-weight:720;line-height:1.35;letter-spacing:.035em;
+  text-transform:uppercase;margin-bottom:7px;}
+.kpi-value{color:var(--ink);font-size:clamp(20px,2.2vw,29px);font-weight:800;line-height:1.14;
+  letter-spacing:-.045em;font-variant-numeric:tabular-nums;overflow-wrap:anywhere;}
+.kpi-pill{color:var(--muted);font-size:11.5px;line-height:1.45;margin-top:6px;}
+.kpi-pill b{color:var(--ink);}
+.kpi-delta{display:inline-flex;align-items:center;border-radius:5px;font-size:11px;font-weight:720;
+  padding:3px 6px;margin-top:8px;line-height:1.3;}
+.delta-pos{background:#E2F2E5;color:#216C46;}
+.delta-neg{background:#F9E5E1;color:#A94041;}
+.delta-neutral{background:#EEF1ED;color:var(--muted);}
+.section-title{font-size:18px;color:var(--ink);font-weight:780;letter-spacing:-.035em;margin:19px 0 4px;}
+.section-sub{font-size:12.5px;color:var(--muted);line-height:1.48;margin-bottom:12px;}
+/* Campos e ações */
+[data-baseweb="base-input"],[data-baseweb="input"],[data-baseweb="select"] > div,
+.stTextInput > div > div,.stNumberInput > div > div{
+  background:var(--surface)!important;color:var(--ink)!important;border-color:var(--line)!important;border-radius:9px!important;
 }
-.top-right-badge{
-  display:flex;
-  flex-wrap:wrap;
-  justify-content:flex-end;
-  gap:8px;
+[data-baseweb="input"] input,[data-baseweb="select"] input,
+[data-baseweb="input"] textarea,[data-testid="stTextInput"] input{color:var(--ink)!important;}
+[data-baseweb="popover"],[role="listbox"],[data-baseweb="menu"],[data-baseweb="menu"] li{
+  background-color:#fff!important;color:var(--ink)!important;
 }
-.top-chip{
-  padding:8px 14px;
-  border-radius:999px;
-  background: rgba(15,23,42,.66);
-  border:1px solid rgba(148,163,184,.16);
-  box-shadow: inset 0 1px 0 rgba(255,255,255,.03);
-  font-size:12px;
-  color:#dbe3f0;
-  white-space:nowrap;
+[role="option"]:hover{background:#E7F0E9!important;}
+[data-baseweb="tag"]{background:#E3F0EA!important;color:var(--navy)!important;}
+[data-testid="stCheckbox"] label p{color:var(--ink)!important;}
+.stButton > button,[data-testid="stDownloadButton"] > button{
+  background:#fff!important;color:var(--navy)!important;font-weight:690!important;
+  border:1px solid #C8D8D0!important;border-radius:9px!important;min-height:39px;
+  box-shadow:0 2px 5px rgba(19,65,61,.035);
 }
-
-/* ===== NAV PREMIUM ===== */
-div[role="radiogroup"]{
-  padding:10px !important;
-  border-radius:20px !important;
-  background: rgba(6,10,16,.72) !important;
-  border:1px solid rgba(148,163,184,.14) !important;
-  backdrop-filter: blur(10px);
-  -webkit-backdrop-filter: blur(10px);
-  margin-bottom: 18px !important;
-  box-shadow: 0 8px 24px rgba(0,0,0,.22);
+.stButton > button:hover,[data-testid="stDownloadButton"] > button:hover{
+  background:#E5F0EA!important;border-color:#7CA79A!important;color:var(--navy)!important;
 }
-
-div[role="radiogroup"] label{
-  border-radius:999px !important;
-  padding:10px 14px !important;
-  transition: all .18s ease !important;
+.stButton > button:focus-visible,[data-testid="stDownloadButton"] > button:focus-visible{
+  outline:2px solid var(--petrol)!important;outline-offset:2px;
 }
-div[role="radiogroup"] label:hover{
-  background: rgba(19,31,53,.58) !important;
+button[kind="primary"]{background:var(--petrol)!important;color:white!important;border-color:var(--petrol)!important;}
+button[kind="primary"]:hover{background:var(--navy)!important;color:white!important;}
+[data-testid="stSlider"] [role="slider"]{background:var(--petrol)!important;border-color:var(--petrol)!important;}
+[data-testid="stDataFrame"],[data-testid="stPlotlyChart"]{
+  border:1px solid var(--line);border-radius:12px;overflow:hidden;background:var(--surface);box-shadow:var(--shadow);
 }
-div[role="radiogroup"] label[data-baseweb="radio"] input:checked + div,
-div[role="radiogroup"] label:has(input:checked){
-  background: linear-gradient(180deg, rgba(17,40,57,.96), rgba(9,31,43,.96)) !important;
-  border:1px solid rgba(45,212,191,.28) !important;
-  box-shadow: inset 0 1px 0 rgba(255,255,255,.04), 0 0 0 1px rgba(45,212,191,.08);
+[data-testid="stPlotlyChart"]{padding:8px;}
+/* Tabelas compactas mantêm números legíveis e ação de abrir produto. */
+.compact-wrap{width:100%;overflow:auto;border:1px solid var(--line);border-radius:12px;
+  background:var(--surface);box-shadow:var(--shadow);max-height:620px;scrollbar-width:thin;}
+.compact-grid{width:100%;border-collapse:separate;border-spacing:0;font-size:12.5px;color:var(--ink);}
+.compact-grid thead th{position:sticky;top:0;z-index:2;background:#E8EFEB;color:#244E4B;
+  font-size:10.5px;text-transform:uppercase;letter-spacing:.07em;padding:12px 12px;
+  border-bottom:1px solid #CCDAD3;text-align:left;font-weight:790;white-space:normal;}
+.compact-grid td{padding:10px 12px;border-bottom:1px solid #EDF1ED;vertical-align:middle;
+  line-height:1.35;white-space:normal;font-variant-numeric:tabular-nums;}
+.compact-grid tbody tr:nth-child(odd) td{background:#fff;}
+.compact-grid tbody tr:nth-child(even) td{background:#F7F9F6;}
+.compact-grid tbody tr:hover td{background:#ECF4EF!important;}
+.compact-grid .prodcell{display:flex;align-items:center;justify-content:space-between;gap:8px;min-width:155px;}
+.compact-grid .prod-name{font-weight:620;line-height:1.35;}
+.compact-grid a.lens{flex:0 0 26px;display:inline-flex;align-items:center;justify-content:center;
+  width:26px;height:26px;border-radius:7px;text-decoration:none;background:#E5F0EA;border:1px solid #D2E6D9;color:var(--navy);}
+.compact-grid a.lens:hover{background:#D3E9DC;}
+.muted,.compact-grid .muted{color:var(--muted)!important;}
+.negative{color:var(--red)!important;font-weight:700;}
+.positive{color:var(--green)!important;font-weight:700;}
+/* Contexto e status */
+.badge-soft,.pill-soft,.hint-chip{display:inline-flex;align-items:center;gap:5px;padding:5px 8px;border-radius:7px;
+  font-size:11px;background:#EAF0EC;color:#355B52;border:1px solid #DCE6DF;}
+.badge-red{background:#FBE7E4;color:#A93B3D;border-color:#F0CCC7;}
+.badge-yellow{background:#F8ECCD;color:#906317;border-color:#F0D9A5;}
+.badge-green{background:#E4F1E7;color:#226F49;border-color:#D3E9D5;}
+.hint-row{display:flex;gap:8px;flex-wrap:wrap;margin:6px 0 12px;}
+.hint-icon,.mini-hover{display:inline-flex;align-items:center;justify-content:center;cursor:help;
+  width:18px;height:18px;border-radius:50%;background:#E9EEE8;border:1px solid #D0DED1;color:#516D5D;font-size:10.5px;}
+.mini-hover{width:21px;height:21px;background:#E3F0EA;color:#226C61;}
+.hover-cell,.help-inline{display:inline-flex;align-items:center;gap:6px;}
+.badge-action{display:inline-flex;align-items:center;gap:3px;border:1px solid transparent;border-radius:7px;
+  padding:5px 8px;font-weight:720;font-size:11px;line-height:1.25;white-space:nowrap;}
+.badge-buy{background:#DFF0E3;color:#256E49;border-color:#D1E5D6;}
+.badge-plan{background:#E1EDEF;color:#245F6E;border-color:#CDE0E3;}
+.badge-test{background:#EDE7F4;color:#68478D;border-color:#E2D7EE;}
+.badge-watch{background:#F8EBCD;color:#886019;border-color:#F1DCA9;}
+.badge-skip{background:#FAE7E2;color:#A44640;border-color:#F0D3CC;}
+.badge-hold{background:#EDF0EA;color:#546954;border-color:#E0E5DB;}
+.stock-status{font-weight:720;}
+/* Densidade responsiva */
+@media(max-width:1100px){
+  [data-testid="stMainBlockContainer"],.block-container{padding:3rem 1rem 2rem!important;}
+  .kpi-row{grid-template-columns:repeat(auto-fit,minmax(165px,1fr));}
 }
-
-/* ===== BOTÕES / INPUTS ===== */
-.stButton > button{
-  border-radius:18px !important;
-  padding:13px 18px !important;
-  background: linear-gradient(180deg, #0d1726 0%, #0a1320 100%) !important;
-  border:1px solid rgba(96,165,250,.14) !important;
-  box-shadow: 0 8px 18px rgba(0,0,0,.18), inset 0 1px 0 rgba(255,255,255,.03) !important;
+@media(max-width:720px){
+  [data-testid="stMainBlockContainer"],.block-container{padding:3rem .75rem 2rem!important;}
+  .topbar{padding:14px;gap:10px;flex-direction:column;align-items:flex-start;border-radius:13px;}
+  .top-title{font-size:22px;}
+  .top-right-badge{justify-content:flex-start;}
+  .logo-pill{width:42px;height:42px;flex-basis:42px;}
+  .kpi-row{grid-template-columns:repeat(2,minmax(0,1fr));gap:8px;}
+  .kpi-card{padding:13px 11px;min-height:102px;}
+  .kpi-value{font-size:20px;letter-spacing:-.04em;}
+  .kpi-label{font-size:10px;}
+  .kpi-pill{font-size:11px;}
+  div[role="radiogroup"] > label{padding:7px 9px!important;min-height:34px;}
+  div[role="radiogroup"] > label p{font-size:12px;}
+  .compact-grid td,.compact-grid thead th{padding:9px 10px;}
 }
-.stButton > button:hover{
-  transform: translateY(-1px);
-  border-color: rgba(45,212,191,.28) !important;
-}
-
-div[data-baseweb="select"] > div,
-div[data-baseweb="input"] > div,
-[data-testid="stTextInputRootElement"] > div,
-[data-testid="stNumberInputRootElement"] > div,
-[data-testid="stSelectbox"] > div,
-[data-testid="stMultiSelect"] > div{
-  border-radius:18px !important;
-  min-height: 52px !important;
-}
-
-/* ===== ANIMAÇÕES ===== */
-.kpi-card,
-.compact-wrap,
-.topbar,
-div[role="radiogroup"]{
-  transition: transform .18s ease, box-shadow .18s ease, border-color .18s ease, background .18s ease;
-}
-.kpi-card:hover,
-.compact-wrap:hover{
-  transform: translateY(-2px);
-}
-
-@keyframes topbarSlide{
-  from{opacity:0; transform:translateY(-10px);}
-  to{opacity:1; transform:translateY(0);}
-}
-
-/* ===== MOBILE COMPACTO ===== */
-@media (max-width: 768px){
-  [data-testid="stAppViewContainer"]{
-    padding-top: var(--safe-top-mobile) !important;
-  }
-  .block-container{
-    padding-left: 10px !important;
-    padding-right: 10px !important;
-    padding-top: 0.2rem !important;
-  }
-  .topbar{
-    top: 8px;
-    flex-direction:column;
-    align-items:flex-start;
-    gap:10px;
-    padding:14px 14px;
-    border-radius:18px;
-    margin-bottom: 14px !important;
-  }
-  .top-right-badge{
-    width:100%;
-    justify-content:flex-start;
-    gap:6px;
-  }
-  .top-chip{
-    padding:7px 12px;
-    font-size:11px;
-  }
-  .logo-pill{
-    width:46px;
-    height:46px;
-    border-radius:14px;
-    font-size:20px;
-  }
-  .top-title{
-    font-size:17px;
-    line-height:1.12;
-  }
-  .top-subtitle{
-    font-size:11px;
-    line-height:1.3;
-  }
-  div[role="radiogroup"]{
-    padding:8px !important;
-    border-radius:18px !important;
-  }
-  div[role="radiogroup"] label{
-    padding:8px 12px !important;
-  }
-  .kpi-card{
-    padding:13px 14px;
-    border-radius:16px;
-  }
-  .kpi-value{
-    font-size:18px;
-  }
-}
-
-/* ===== DESKTOP LARGO ===== */
-@media (min-width: 1280px){
-  .block-container{
-    padding-left: 14px !important;
-    padding-right: 14px !important;
-  }
-}
-
+@media(max-width:380px){.kpi-row{grid-template-columns:1fr;}}
+@media(prefers-reduced-motion:reduce){*{scroll-behavior:auto!important;transition:none!important;}}
 </style>
 """
 
 st.markdown(GLOBAL_CSS, unsafe_allow_html=True)
 
-
-# --------------------------------------------------
-# TOPO
-# --------------------------------------------------
 st.markdown(
     """
 <div class="topbar">
   <div class="topbar-left">
-    <div class="logo-pill">LI</div>
+    <div class="logo-pill">KI</div>
     <div>
-      <div class="top-kicker">Dashboard operacional</div>
-      <div class="top-title">Loja Importados – Painel FIFO</div>
-      <div class="top-subtitle">Tudo no mesmo palco: faturamento, lucro, estoque, alertas, pesquisa, compras e reposição inteligente.</div>
+      <div class="top-kicker">Gestão da loja</div>
+      <div class="top-title">KELVIN IMPORTS</div>
+      <div class="top-subtitle">Vendas, estoque e decisões de compra</div>
     </div>
   </div>
   <div class="top-right-badge">
-    <div class="top-chip">📂 Planilha conectada <span>Google Sheets</span></div>
-    <div class="top-chip">⚙️ Modo <span>FIFO</span></div>
-    <div class="top-chip">📦 Base <span>compras ENTREGUE</span></div>
+    <div class="top-chip"><span>Google Sheets</span></div>
+    <div class="top-chip">Método <span>FIFO</span></div>
   </div>
 </div>
 """,
@@ -804,8 +280,10 @@ def parse_money(x):
 def format_reais(v):
     try:
         v = float(v)
+        if not np.isfinite(v):
+            return "—"
     except Exception:
-        return "R$ 0,00"
+        return "—"
     s = f"{v:,.2f}".replace(",", "X").replace(".", ",").replace("X", ".")
     return f"R$ {s}"
 
@@ -1167,27 +645,42 @@ def limpar_aba(xls, nome_aba):
     return df.reset_index(drop=True)
 
 
-@st.cache_data
-def carregar_dados(fonte=URL_PLANILHA):
-    # O link original continua configurado. O parâmetro também viabiliza
-    # testes locais com um XLSX, sem mudar a conexão da loja.
+def _ler_catalogo(xls):
+    nome = next((n for n in xls.sheet_names if _chave_cabecalho(n) == "ESTOQUE"), None)
+    if nome is None:
+        return []
+    try:
+        bruto = pd.read_excel(xls, sheet_name=nome, header=None)
+        header = detectar_linha_cabecalho(bruto, "ESTOQUE")
+        if header is None:
+            return []
+        cols = [_canonizar_cabecalho(c, "ESTOQUE") for c in bruto.iloc[header].tolist()]
+        valores = bruto.iloc[header+1:, cols.index("PRODUTO")].dropna().astype(str).str.strip()
+        return sorted({v for v in valores if v and v.lower() not in ("nan","none","nat")})
+    except Exception:
+        return []
+
+
+@st.cache_data(ttl=300, show_spinner=False)
+def carregar_dados(fonte=URL_PLANILHA, incluir_catalogo=False):
+    """Usa uma exportação da planilha para todas as áreas; aceita XLSX local."""
     try:
         xls = pd.ExcelFile(fonte, engine="openpyxl")
     except Exception:
-        st.error(
-            "Não foi possível abrir a planilha. Confira se o link do Google "
-            "Planilhas permanece acessível e se a exportação XLSX está liberada."
-        )
+        st.error("Não foi possível abrir a planilha. Confira o acesso ao Google Planilhas e à exportação XLSX.")
         st.stop()
     with xls:
         df_compras = limpar_aba(xls, "COMPRAS")
         df_vendas = limpar_aba(xls, "VENDAS")
+        if incluir_catalogo:
+            return df_compras, df_vendas, _ler_catalogo(xls)
     return df_compras, df_vendas
 
 
 # --------------------------------------------------
 # FIFO
 # --------------------------------------------------
+@st.cache_data(ttl=300, show_spinner=False)
 def calcular_fifo(df_compras_raw: pd.DataFrame, df_vendas_raw: pd.DataFrame):
     compras = df_compras_raw.copy()
     vendas = df_vendas_raw.copy()
@@ -1326,6 +819,7 @@ def calcular_fifo(df_compras_raw: pd.DataFrame, df_vendas_raw: pd.DataFrame):
     return df_fifo, df_estoque
 
 
+@st.cache_data(ttl=300, show_spinner=False)
 def calcular_lotes_remanescentes_fifo(df_compras_raw: pd.DataFrame, df_vendas_raw: pd.DataFrame) -> pd.DataFrame:
     compras = df_compras_raw.copy()
     vendas = df_vendas_raw.copy()
@@ -1408,15 +902,23 @@ def calcular_lotes_remanescentes_fifo(df_compras_raw: pd.DataFrame, df_vendas_ra
 # --------------------------------------------------
 # CARREGAMENTO + BOTÃO ATUALIZAR
 # --------------------------------------------------
-col_btn, _ = st.columns([1, 4])
-with col_btn:
-    if st.button("🔄 Atualizar dados da planilha"):
-        st.cache_data.clear()
-        st.rerun()
-
-df_compras, df_vendas = carregar_dados()
+df_compras, df_vendas, catalogo = carregar_dados(incluir_catalogo=True)
 df_fifo, df_estoque = calcular_fifo(df_compras, df_vendas)
 df_lotes_fifo = calcular_lotes_remanescentes_fifo(df_compras, df_vendas)
+
+col_sync, col_btn = st.columns([4, 1])
+datas_reg = pd.concat([pd.to_datetime(df_compras["DATA"],errors="coerce"),pd.to_datetime(df_vendas["DATA"],errors="coerce")]).dropna()
+ultima_reg = datas_reg.max().strftime("%d/%m/%Y") if not datas_reg.empty else "—"
+with col_sync:
+    st.markdown(
+        f'<div class="sync-info"><span class="sync-dot"></span><b>Planilha conectada</b> · '
+        f'{len(df_compras)} compras · {len(df_vendas)} vendas · Último lançamento: {ultima_reg}</div>',
+        unsafe_allow_html=True,
+    )
+with col_btn:
+    if st.button("Atualizar dados", key="atualizar_dados", use_container_width=True):
+        st.cache_data.clear()
+        st.rerun()
 
 if df_fifo.empty:
     st.warning("Não foi possível calcular FIFO (sem vendas ou sem compras ENTREGUE válidas).")
@@ -1458,7 +960,7 @@ def _td(txt, cls=""):
     return f"<td{c}>{txt}</td>"
 
 def _safe(s):
-    if s is None:
+    if s is None or (not isinstance(s,(list,dict,tuple,set)) and pd.isna(s)):
         return ""
     return str(s).replace("&", "&amp;").replace("<", "&lt;").replace(">", "&gt;")
 
@@ -1903,6 +1405,7 @@ def _dias_entre_compra_e_venda(c_df, v_df):
     return float(np.mean(diffs)), float(np.median(diffs))
 
 
+@st.cache_data(ttl=300, show_spinner=False)
 def build_reposicao_inteligente(df_fifo, df_estoque, df_compras):
     produtos = sorted(set(df_fifo.get("PRODUTO", pd.Series(dtype=str)).dropna().astype(str).tolist()) |
                       set(df_estoque.get("PRODUTO", pd.Series(dtype=str)).dropna().astype(str).tolist()) |
@@ -2449,6 +1952,26 @@ def render_product_details(prod_sel, busca_produto, todos_produtos, df_fifo, df_
             unsafe_allow_html=True,
         )
 
+    with st.expander("Simulador de preço de venda", expanded=False):
+        st.caption("Simule um preço unitário a partir do custo e da margem desejada. Não altera seus lançamentos.")
+        p1,p2,p3 = st.columns(3)
+        chave_prod = str(prod_sel)
+        with p1:
+            custo_sim = st.number_input("Custo unitário (R$)", min_value=0.0, value=float(max(custo_medio_fifo,0.0)) if np.isfinite(custo_medio_fifo) else 0.0, step=1.0, key="sim_custo_"+chave_prod)
+        with p2:
+            margem_sim = st.number_input("Margem desejada (%)", min_value=0.0, max_value=95.0, value=40.0, step=1.0, key="sim_margem_"+chave_prod)
+        with p3:
+            taxa_sim = st.number_input("Taxa variável da venda (%)", min_value=0.0, max_value=95.0, value=0.0, step=0.5, key="sim_taxa_"+chave_prod)
+        calculo = simular_preco(custo_sim,margem_sim,taxa_sim)
+        if calculo is None:
+            st.info("Informe um custo maior que zero e mantenha margem + taxa abaixo de 100%.")
+        else:
+            render_kpis([
+                ("Preço sugerido",format_reais(calculo["preco"]),"Preço arredondado para cima aos centavos","primary"),
+                ("Margem estimada",numero_br(calculo["margem"],1)+"%","Depois da taxa variável, antes dos custos fixos",""),
+                ("Resultado por unidade",format_reais(calculo["contribuicao"]),f"Taxa estimada: {format_reais(calculo['tarifa'])}","warm"),
+            ])
+
     st.markdown("---")
     st.markdown("#### 🕒 Última venda")
     if data_ultima is not None and pd.notna(data_ultima):
@@ -2579,6 +2102,231 @@ def render_product_details(prod_sel, busca_produto, todos_produtos, df_fifo, df_
 
 
 # --------------------------------------------------
+# UTILIDADES DE GESTÃO E RELATÓRIOS
+# --------------------------------------------------
+def numero_br(valor, casas=0):
+    try:
+        n = float(valor)
+        if not np.isfinite(n):
+            return "—"
+        return f"{n:,.{casas}f}".replace(",", "_").replace(".", ",").replace("_", ".")
+    except (TypeError, ValueError):
+        return "—"
+
+
+def csv_loja(df):
+    """CSV para Excel/Sheets em pt-BR; protege células de texto com fórmula."""
+    out = df.copy()
+    for col in out.select_dtypes(include=["object", "string"]).columns:
+        out[col] = out[col].map(
+            lambda x: "'" + x if isinstance(x, str) and x.lstrip().startswith(("=", "+", "-", "@")) else x
+        )
+    return out.to_csv(index=False, sep=";", decimal=",", date_format="%d/%m/%Y").encode("utf-8-sig")
+
+
+def render_kpis(items):
+    """Cada item: (rótulo, valor, contexto, tom, [delta, classe])."""
+    cards = []
+    for item in items:
+        label, valor, desc, tone = item[:4]
+        delta_html = ""
+        if len(item) > 4 and item[4]:
+            texto, classe = item[4]
+            classe = classe if classe in ("delta-pos", "delta-neg", "delta-neutral") else "delta-neutral"
+            delta_html = f'<span class="kpi-delta {classe}">{_safe(texto)}</span>'
+        tone = tone if tone in ("primary", "warm", "danger") else ""
+        cards.append(
+            f'<div class="kpi-card {"kpi-"+tone if tone else ""}">'
+            f'<div class="kpi-label">{_safe(label)}</div>'
+            f'<div class="kpi-value">{_safe(valor)}</div>'
+            f'<div class="kpi-pill">{_safe(desc)}</div>{delta_html}</div>'
+        )
+    st.markdown('<div class="kpi-row">' + "".join(cards) + "</div>", unsafe_allow_html=True)
+
+
+def comparar_periodo_faturado(df_fifo, mes, hoje=None):
+    """Mês completo vs anterior; mês em andamento vs mesmos dias anteriores."""
+    if mes == "Todos":
+        return None
+    try:
+        atual = pd.Period(mes, freq="M")
+    except (ValueError, TypeError):
+        return None
+    hoje = pd.Timestamp.now(tz="America/Cuiaba").tz_localize(None).normalize() if hoje is None else pd.Timestamp(hoje).normalize()
+    anterior = atual - 1
+    inicio_atual = atual.start_time
+    fim_atual = atual.end_time.normalize()
+    fim_anterior = anterior.end_time.normalize()
+    parcial = atual == hoje.to_period("M")
+    if parcial:
+        fim_atual = min(fim_atual, hoje)
+        fim_anterior = min(fim_anterior, anterior.start_time + pd.Timedelta(days=hoje.day - 1))
+    vendas = df_fifo.loc[df_fifo["STATUS"].astype(str).str.strip().str.upper().eq("FATURADO")].copy()
+    datas = pd.to_datetime(vendas["DATA"], errors="coerce").dt.normalize()
+    base_atual = vendas.loc[datas.between(inicio_atual, fim_atual)]
+    base_ant = vendas.loc[datas.between(anterior.start_time, fim_anterior)]
+    if base_ant.empty:
+        return None
+    anterior_rec = float(base_ant["VALOR_TOTAL"].sum())
+    anterior_lucro = float(base_ant["LUCRO"].sum())
+    atual_rec = float(base_atual["VALOR_TOTAL"].sum())
+    atual_lucro = float(base_atual["LUCRO"].sum())
+    def delta(cur, prev):
+        if prev <= 0:
+            return None
+        pct = (cur - prev) / prev * 100
+        return (f'{"+" if pct > 0 else ""}{numero_br(pct,1)}%', "delta-pos" if pct > 0 else "delta-neg" if pct < 0 else "delta-neutral")
+    return {
+        "faturamento": delta(atual_rec, anterior_rec),
+        "lucro": delta(atual_lucro, anterior_lucro),
+        "rotulo": f"vs. {anterior.month:02d}/{anterior.year}" + (f" até dia {fim_anterior.day}" if parcial else ""),
+    }
+
+
+def simular_preco(custo, margem_pct, taxa_pct):
+    """Preço para margem sobre receita, após taxa variável, antes de custos fixos."""
+    custo, margem_pct, taxa_pct = float(custo), float(margem_pct), float(taxa_pct)
+    if not all(np.isfinite([custo,margem_pct,taxa_pct])) or custo <= 0 or margem_pct < 0 or taxa_pct < 0:
+        return None
+    restante = 1 - (margem_pct + taxa_pct)/100
+    if restante <= 0:
+        return None
+    preco = np.ceil((custo/restante)*100 - 1e-9)/100
+    tarifa = preco*taxa_pct/100
+    contribuicao = preco-custo-tarifa
+    return {"preco":preco,"tarifa":tarifa,"contribuicao":contribuicao,"margem":contribuicao/preco*100}
+
+
+def lista_reposicao_exportavel(view, compras):
+    """Usa último custo entregue (referência), nunca custo zero para item sem preço conhecido."""
+    lista = view.loc[view["QTD_RECOMENDADA"].fillna(0)>0, ["PRODUTO","ACAO","URGENCIA","ESTOQUE_ATUAL","QTD_RECOMENDADA","CUSTO_MEDIO_FIFO"]].copy()
+    c = compras.loc[compras["STATUS"].astype(str).str.strip().str.upper().eq("ENTREGUE")].copy()
+    c["DATA"] = pd.to_datetime(c["DATA"],errors="coerce")
+    c["_CUSTO"] = c["CUSTO UNITÁRIO"].map(_numero_planilha)
+    c = c.loc[c["DATA"].notna() & c["_CUSTO"].notna() & c["_CUSTO"].between(0,CUSTO_MAX_PLAUSIVEL)]
+    ult = c.sort_values("DATA",kind="stable").drop_duplicates("PRODUTO",keep="last").set_index("PRODUTO")
+    lista["CUSTO_REFERENCIA"] = lista["PRODUTO"].map(ult["_CUSTO"])
+    lista["DATA_CUSTO_REFERENCIA"] = lista["PRODUTO"].map(ult["DATA"])
+    lista["ORIGEM_CUSTO"] = np.where(lista["CUSTO_REFERENCIA"].notna(),"Última compra entregue","Sem custo disponível")
+    fallback = lista["CUSTO_REFERENCIA"].isna() & lista["CUSTO_MEDIO_FIFO"].gt(0)
+    lista.loc[fallback,"CUSTO_REFERENCIA"] = lista.loc[fallback,"CUSTO_MEDIO_FIFO"]
+    lista.loc[fallback,"ORIGEM_CUSTO"] = "Custo médio FIFO"
+    lista["CAPITAL_ESTIMADO"] = lista["QTD_RECOMENDADA"]*lista["CUSTO_REFERENCIA"]
+    return lista.drop(columns="CUSTO_MEDIO_FIFO")
+
+
+def montar_inventario(df_compras, df_vendas, df_estoque, df_lotes_fifo, catalogo=(), limite_baixo=3):
+    """Concilia saldo de lançamentos e saldo FIFO sem modificar nenhum deles."""
+    c = df_compras.copy()
+    v = df_vendas.copy()
+    produtos = set(str(x).strip() for x in catalogo if pd.notna(x) and str(x).strip())
+    produtos |= set(c["PRODUTO"].dropna().astype(str).str.strip())
+    produtos |= set(v["PRODUTO"].dropna().astype(str).str.strip())
+    produtos.discard("")
+    if not produtos:
+        return pd.DataFrame(columns=["PRODUTO","COMPRADO","VENDIDO","SALDO_REGISTROS","SALDO_FIFO","VALOR_FIFO","CUSTO_FIFO","DIAS_LOTE","ULTIMA_VENDA","SITUACAO"])
+    base = pd.DataFrame({"PRODUTO": sorted(produtos)})
+    c = c.loc[c["STATUS"].astype(str).str.strip().str.upper().eq("ENTREGUE")].copy()
+    c["QUANTIDADE"] = c["QUANTIDADE"].map(parse_money)
+    v["QTD"] = v["QTD"].map(parse_money)
+    c_agg = c.groupby("PRODUTO")["QUANTIDADE"].sum()
+    v_agg = v.groupby("PRODUTO")["QTD"].sum()
+    base["COMPRADO"] = base["PRODUTO"].map(c_agg).fillna(0.0)
+    base["VENDIDO"] = base["PRODUTO"].map(v_agg).fillna(0.0)
+    base["SALDO_REGISTROS"] = base["COMPRADO"] - base["VENDIDO"]
+    for src, dst in [("SALDO_QTD","SALDO_FIFO"),("VALOR_ESTOQUE","VALOR_FIFO"),("CUSTO_MEDIO_FIFO","CUSTO_FIFO")]:
+        if not df_estoque.empty and "PRODUTO" in df_estoque.columns and src in df_estoque.columns:
+            base[dst] = base["PRODUTO"].map(df_estoque.set_index("PRODUTO")[src]).fillna(0.0)
+        else:
+            base[dst] = 0.0
+    if not df_lotes_fifo.empty and {"PRODUTO","DIAS_PARADO_LOTE"}.issubset(df_lotes_fifo.columns):
+        base["DIAS_LOTE"] = base["PRODUTO"].map(df_lotes_fifo.groupby("PRODUTO")["DIAS_PARADO_LOTE"].max())
+    else:
+        base["DIAS_LOTE"] = np.nan
+    if not v.empty:
+        ultima = v.assign(DATA=pd.to_datetime(v["DATA"], errors="coerce")).groupby("PRODUTO")["DATA"].max()
+        base["ULTIMA_VENDA"] = pd.to_datetime(base["PRODUTO"].map(ultima), errors="coerce")
+    else:
+        base["ULTIMA_VENDA"] = pd.NaT
+    saldo = base["SALDO_REGISTROS"]
+    diferenca = (saldo.clip(lower=0) - base["SALDO_FIFO"]).abs() > 1e-6
+    base["SITUACAO"] = np.select(
+        [saldo < -1e-6, diferenca, saldo.abs() < 1e-6, saldo <= limite_baixo],
+        ["Saldo negativo", "Divergência FIFO", "Sem estoque", "Estoque baixo"],
+        default="Disponível",
+    )
+    ordem = {"Saldo negativo":0,"Divergência FIFO":1,"Estoque baixo":2,"Sem estoque":3,"Disponível":4}
+    base["_ORDEM"] = base["SITUACAO"].map(ordem)
+    return base.sort_values(["_ORDEM","SALDO_REGISTROS","PRODUTO"], kind="stable").drop(columns="_ORDEM").reset_index(drop=True)
+
+
+def render_inventario(df_compras, df_vendas, df_estoque, df_lotes_fifo, catalogo):
+    st.markdown(
+        '<div class="section-title">Inventário</div>'
+        '<div class="section-sub">Saldo registrado, disponibilidade FIFO e custo de estoque — com conferência dos produtos cadastrados.</div>',
+        unsafe_allow_html=True,
+    )
+    a,b,c = st.columns([2.6,1.5,1])
+    with a:
+        busca = st.text_input("Buscar produto", placeholder="Ex.: fone, cabo, smartwatch", key="inventario_busca")
+    with b:
+        filtro = st.selectbox("Situação", ["Todos","Saldo negativo","Divergência FIFO","Estoque baixo","Sem estoque","Disponível"], key="inventario_situacao")
+    with c:
+        limite = st.number_input("Estoque baixo até", min_value=1, max_value=30, value=3, step=1, key="inventario_limite")
+    base = montar_inventario(df_compras,df_vendas,df_estoque,df_lotes_fifo,catalogo,limite)
+    if base.empty:
+        st.info("Ainda não há produtos no catálogo ou nos lançamentos.")
+        return
+    neg = int(base["SITUACAO"].eq("Saldo negativo").sum())
+    div = int(base["SITUACAO"].eq("Divergência FIFO").sum())
+    baixos = int(base["SITUACAO"].eq("Estoque baixo").sum())
+    zerados = int(base["SITUACAO"].eq("Sem estoque").sum())
+    render_kpis([
+        ("Capital em estoque",format_reais(base["VALOR_FIFO"].sum()),"Valorização pelo saldo FIFO","primary"),
+        ("Unidades disponíveis",numero_br(base["SALDO_FIFO"].sum()),f"{int((base['SALDO_FIFO']>0).sum())} produtos com saldo FIFO",""),
+        ("Estoque baixo",numero_br(baixos),f"De 1 a {int(limite)} unidade(s)","warm"),
+        ("Conferir saldo",numero_br(neg+div),f"{neg} negativos · {div} divergências", "danger" if neg+div else ""),
+    ])
+    if neg+div:
+        st.warning(f"{neg} produto(s) com saldo negativo e {div} divergência(s) entre lançamentos e FIFO. Confira as entradas e saídas na planilha; nenhum saldo foi corrigido automaticamente.")
+    view = base.copy()
+    if busca.strip():
+        termo = normalize_name(busca)
+        view = view.loc[view["PRODUTO"].map(lambda p: termo in normalize_name(p))]
+    if filtro != "Todos":
+        view = view.loc[view["SITUACAO"].eq(filtro)]
+    st.caption(f"{len(view)} de {len(base)} produtos · {zerados} sem estoque no catálogo · saldo de registros = compras ENTREGUES − vendas.")
+    ordem = st.selectbox("Ordenar por", ["Prioridade de conferência","Maior valor em estoque","Nome do produto","Maior saldo FIFO"], key="inventario_ordem")
+    if ordem != "Prioridade de conferência":
+        col, asc = {"Maior valor em estoque":("VALOR_FIFO",False),"Nome do produto":("PRODUTO",True),"Maior saldo FIFO":("SALDO_FIFO",False)}[ordem]
+        view = view.sort_values([col,"PRODUTO"] if col!="PRODUTO" else [col],ascending=[asc,True] if col!="PRODUTO" else [asc],kind="stable")
+    if view.empty:
+        st.info("Não há produtos com os filtros selecionados.")
+        return
+    x,y = st.columns([1,2])
+    with x:
+        tamanho = st.selectbox("Itens por página",[25,50,100],key="inventario_tamanho")
+    n_paginas = max(1,(len(view)+tamanho-1)//tamanho)
+    with y:
+        pagina = st.selectbox("Página",list(range(1,n_paginas+1)),format_func=lambda p:f"{p} de {n_paginas}",key="inventario_pagina")
+    rows = []
+    badge_map={"Saldo negativo":"badge-red","Divergência FIFO":"badge-yellow","Estoque baixo":"badge-yellow","Sem estoque":"badge-soft","Disponível":"badge-green"}
+    for _, linha in view.iloc[(pagina-1)*tamanho:pagina*tamanho].iterrows():
+        situacao = linha["SITUACAO"]
+        badge = f'<span class="badge-soft {badge_map.get(situacao,"")}">{_safe(situacao)}</span>'
+        dias = "—" if pd.isna(linha["DIAS_LOTE"]) else numero_br(linha["DIAS_LOTE"])
+        custo = format_reais(linha["CUSTO_FIFO"]) if linha["SALDO_FIFO"]>0 else "—"
+        ultimo = linha["ULTIMA_VENDA"].strftime("%d/%m/%Y") if pd.notna(linha["ULTIMA_VENDA"]) else "—"
+        rows.append("<tr>"+_td(produto_cell_html(linha["PRODUTO"]))+_td(badge)
+            +_td(numero_br(linha["SALDO_REGISTROS"]),"negative" if linha["SALDO_REGISTROS"]<0 else "")
+            +_td(numero_br(linha["SALDO_FIFO"]))+_td(custo)+_td(format_reais(linha["VALOR_FIFO"]))
+            +_td(dias,"muted")+_td(ultimo,"muted")+"</tr>")
+    st.markdown(_render_compact_table(rows,["Produto","Situação","Saldo registrado","Saldo FIFO","Custo un. FIFO","Valor FIFO","Lote mais antigo (dias)","Última venda"]),unsafe_allow_html=True)
+    st.download_button("Exportar inventário filtrado",data=csv_loja(view),file_name="kelvin_inventario.csv",mime="text/csv",key="baixar_inventario")
+    st.caption("O saldo que consta nos registros é uma referência de conferência e não substitui a contagem física. O FIFO continua usando a regra de custo do sistema.")
+
+
+# --------------------------------------------------
 # NAVEGAÇÃO (no lugar de st.tabs, pra permitir ir pra Pesquisa via 🔍)
 # --------------------------------------------------
 if "nav_tab" not in st.session_state:
@@ -2616,7 +2364,8 @@ if "_nav_pending" in st.session_state:
     st.session_state.nav_tab = st.session_state["_nav_pending"]
     del st.session_state["_nav_pending"]
 
-NAV_OPTS = ["📊 Dashboard", "💵 Fiados / Não faturados", "🔎 Pesquisa de produto", "⚠️ Alertas", "🧠 IA de reposição", "🧾 Compras"]
+NAV_OPTS = ["📊 Dashboard", "📦 Inventário", "🧾 Compras", "🔎 Pesquisa de produto", "💵 Fiados / Não faturados", "🧠 IA de reposição", "⚠️ Alertas"]
+NAV_LABELS = {"📊 Dashboard":"Visão geral", "📦 Inventário":"Inventário", "🧾 Compras":"Compras", "🔎 Pesquisa de produto":"Produtos", "💵 Fiados / Não faturados":"A receber", "🧠 IA de reposição":"Reposição", "⚠️ Alertas":"Alertas"}
 if st.session_state.nav_tab not in NAV_OPTS:
     st.session_state.nav_tab = "📊 Dashboard"
 
@@ -2625,6 +2374,7 @@ nav_index = NAV_OPTS.index(st.session_state.nav_tab)
 st.radio(
     "Navegação",
     options=NAV_OPTS,
+    format_func=lambda n: NAV_LABELS.get(n,n),
     index=nav_index,
     key="nav_tab",
     horizontal=True,
@@ -2653,7 +2403,7 @@ if nav == "📊 Dashboard":
     mes_atual = pd.Timestamp.now().strftime("%Y-%m")
     idx_padrao = meses.index(mes_atual) if mes_atual in meses else 0
 
-    mes_selecionado = st.selectbox("Filtrar por mês (YYYY-MM):", meses, index=idx_padrao)
+    mes_selecionado = st.selectbox("Período de análise", meses, index=idx_padrao, format_func=lambda x: "Todo o histórico" if x == "Todos" else f"{x[5:7]}/{x[:4]}", key="dashboard_periodo")
 
     if mes_selecionado == "Todos":
         df_fifo_filt = df_fifo.copy()
@@ -2682,51 +2432,24 @@ if nav == "📊 Dashboard":
     qtd_nao_faturadas = len(df_receber_geral)
     clientes_devendo = df_receber_geral["CLIENTE"].astype(str).nunique() if (not df_receber_geral.empty and "CLIENTE" in df_receber_geral.columns) else 0
 
-    st.markdown(
-        """
-<div class="section-title">Resultado do período</div>
-<div class="section-sub">Só o essencial do que já foi faturado.</div>
-""",
-        unsafe_allow_html=True,
-    )
-
-    st.markdown(
-        f"""
-<div class="kpi-row">
-  <div class="kpi-card">
-    <div class="kpi-label">Faturamento</div>
-    <div class="kpi-value">{format_reais(total_vendido)}</div>
-    <div class="kpi-pill">{num_vendas} venda(s) faturada(s)</div>
-  </div>
-  <div class="kpi-card">
-    <div class="kpi-label">Custo das vendas</div>
-    <div class="kpi-value">{format_reais(total_custo)}</div>
-    <div class="kpi-pill">Custo FIFO do que foi faturado</div>
-  </div>
-  <div class="kpi-card">
-    <div class="kpi-label">Lucro realizado</div>
-    <div class="kpi-value">{format_reais(total_lucro)}</div>
-    <div class="kpi-pill">Faturamento − custo</div>
-  </div>
-</div>
-
-<div class="section-title">Em aberto</div>
-<div class="section-sub">Valores que ainda não viraram faturamento.</div>
-<div class="kpi-row">
-  <div class="kpi-card">
-    <div class="kpi-label">A receber</div>
-    <div class="kpi-value">{format_reais(valor_a_receber_nao_faturado)}</div>
-    <div class="kpi-pill">{qtd_nao_faturadas} fiado(s) • {clientes_devendo} cliente(s)</div>
-  </div>
-  <div class="kpi-card">
-    <div class="kpi-label">Lucro a receber</div>
-    <div class="kpi-value">{format_reais(lucro_previsto)}</div>
-    <div class="kpi-pill">Custo ainda preso: {format_reais(custo_preso)}</div>
-  </div>
-</div>
-""",
-        unsafe_allow_html=True,
-    )
+    st.markdown('<div class="section-title">Resultado do período</div>',unsafe_allow_html=True)
+    comparacao = comparar_periodo_faturado(df_fifo,mes_selecionado)
+    rotulo_cmp = comparacao["rotulo"] if comparacao is not None else ""
+    delta_rec = comparacao["faturamento"] if comparacao else None
+    delta_lucro = comparacao["lucro"] if comparacao else None
+    margem_bruta = total_lucro / total_vendido * 100 if total_vendido > 0 else np.nan
+    render_kpis([
+        ("Faturamento",format_reais(total_vendido),f"{num_vendas} lançamentos faturados" + (f" · {rotulo_cmp}" if delta_rec else ""),"primary",delta_rec),
+        ("Lucro bruto FIFO",format_reais(total_lucro),"Receita − custo dos produtos" + (f" · {rotulo_cmp}" if delta_lucro else ""),"",delta_lucro),
+        ("Margem bruta",numero_br(margem_bruta,1)+"%" if pd.notna(margem_bruta) else "—","Lucro bruto ÷ faturamento",""),
+        ("Custo dos produtos",format_reais(total_custo),"Custo FIFO do que foi faturado","warm"),
+    ])
+    st.markdown('<div class="section-title">Valores a receber — todo o histórico</div>',unsafe_allow_html=True)
+    render_kpis([
+        ("Saldo em aberto",format_reais(valor_a_receber_nao_faturado),f"{qtd_nao_faturadas} lançamentos não faturados","warm"),
+        ("Lucro a receber",format_reais(lucro_previsto),"Estimativa proporcional ao saldo em aberto",""),
+        ("Custo ainda preso",format_reais(custo_preso),"Custo proporcional a receber",""),
+    ])
 
     # A análise completa dos fiados fica na aba própria "💵 Fiados / Não faturados".
 
@@ -2773,9 +2496,9 @@ if nav == "📊 Dashboard":
         f"""
 <div class="kpi-row">
   <div class="kpi-card">
-    <div class="kpi-label">Resultado Líquido de Caixa</div>
+    <div class="kpi-label">Saldo após compras</div>
     <div class="kpi-value">{format_reais(resultado_liquido_caixa)}</div>
-    <div class="kpi-pill">Faturamento recebido − compras entregues</div>
+    <div class="kpi-pill">Faturamento − compras entregues (sem outras despesas)</div>
   </div>
   <div class="kpi-card">
     <div class="kpi-label">Estoque a custo</div>
@@ -2801,13 +2524,8 @@ if nav == "📊 Dashboard":
     # --------------------------------------------------
     # GRÁFICOS – RESULTADO + REPOSIÇÃO (mês atual e 2 anteriores)
     # --------------------------------------------------
-    st.markdown(
-        """
-<div class="section-title">📈 Faturamento & Lucro – mês atual e 2 anteriores</div>
-<div class="section-sub">Visão limpa do resultado: faturamento recebido e lucro FIFO.</div>
-""",
-        unsafe_allow_html=True,
-    )
+    st.markdown('<div class="section-title">Evolução de vendas e lucro</div><div class="section-sub">O histórico termina no período selecionado ou no último mês registrado.</div>',unsafe_allow_html=True)
+    janela_meses = st.selectbox("Histórico dos gráficos", [3,6,12], index=1, format_func=lambda n:f"{n} meses", key="dashboard_janela")
 
     df_mes = df_fifo.dropna(subset=["MES_ANO"]).copy()
     if "STATUS" in df_mes.columns:
@@ -2881,20 +2599,14 @@ if nav == "📊 Dashboard":
 
         resumo_mes = (
             resumo_vendas
-            .merge(resumo_compras, on="MES_ANO", how="left")
-            .merge(resumo_reposicao, on="MES_ANO", how="left")
+            .merge(resumo_compras,on="MES_ANO",how="outer")
+            .merge(resumo_reposicao,on="MES_ANO",how="outer")
         )
-        resumo_mes[["COMPRAS", "REPOSICAO_REFERENCIA"]] = resumo_mes[["COMPRAS", "REPOSICAO_REFERENCIA"]].fillna(0.0)
-
-        meses_unicos = resumo_mes["MES_ANO"].dropna().sort_values().unique().tolist()
-        mes_atual_data = pd.Timestamp.now().strftime("%Y-%m")
-        if mes_atual_data in meses_unicos:
-            idx_atual = meses_unicos.index(mes_atual_data)
-            meses_plot = meses_unicos[max(0, idx_atual - 2): idx_atual + 1]
-        else:
-            meses_plot = meses_unicos[-3:]
-
-        resumo_mes = resumo_mes[resumo_mes["MES_ANO"].isin(meses_plot)].copy().sort_values("MES_ANO")
+        mes_final = mes_selecionado if mes_selecionado != "Todos" else resumo_mes["MES_ANO"].dropna().max()
+        calendario = pd.period_range(end=pd.Period(mes_final,freq="M"),periods=int(janela_meses),freq="M").astype(str)
+        resumo_mes = resumo_mes.set_index("MES_ANO").reindex(calendario).rename_axis("MES_ANO").reset_index()
+        for col in ["VALOR_TOTAL","LUCRO","QTD","COMPRAS","REPOSICAO_REFERENCIA"]:
+            resumo_mes[col] = pd.to_numeric(resumo_mes[col],errors="coerce").fillna(0.0)
 
         _month_map = {
             1: "Jan", 2: "Fev", 3: "Mar", 4: "Abr", 5: "Mai", 6: "Jun",
@@ -2927,18 +2639,18 @@ if nav == "📊 Dashboard":
             text="VALOR_FMT",
             labels={"MES_LABEL": "Mês", "VALOR": "Valor (R$)"},
             category_orders={"MES_LABEL": ordem_x},
-            color_discrete_map={"Faturamento": "#22c55e", "Lucro (FIFO)": "#14b8a6"},
+            color_discrete_map={"Faturamento": "#176A6B", "Lucro (FIFO)": "#B96343"},
         )
-        fig.update_traces(textposition="inside", texttemplate="<b>%{text}</b>", insidetextanchor="middle", textfont_size=12)
+        fig.update_traces(textposition="inside", texttemplate="<b>%{text}</b>", insidetextanchor="middle", textfont_size=12, textfont_color="#FFFFFF")
         fig.update_layout(
             height=365, yaxis_title="R$", xaxis_title="", bargap=0.24, bargroupgap=0.10,
-            uniformtext_minsize=9, uniformtext_mode="hide", plot_bgcolor="#050505", paper_bgcolor="#050505",
-            font=dict(family="system-ui, -apple-system, 'Segoe UI', sans-serif", color="#e5e5e5"),
-            legend_title_text="", margin=dict(l=10, r=10, t=10, b=10),
+            uniformtext_minsize=9, uniformtext_mode="hide", plot_bgcolor="#FFFFFF", paper_bgcolor="#FFFFFF",
+            font=dict(family="system-ui, -apple-system, 'Segoe UI', sans-serif", color="#18373D"),
+            legend_title_text="", legend=dict(orientation="h", y=1.12, x=0), margin=dict(l=10, r=10, t=42, b=14),
         )
         fig.update_xaxes(showgrid=False)
-        fig.update_yaxes(showgrid=True, gridcolor="#1f2937", zeroline=False)
-        st.plotly_chart(fig, use_container_width=True)
+        fig.update_yaxes(showgrid=True, gridcolor="#DCE5DF", zeroline=False)
+        st.plotly_chart(fig, use_container_width=True, theme=None, config={"displayModeBar": False})
 
         # Segundo gráfico: disciplina de compras/reposição. Separado para não confundir com lucro.
         st.markdown(
@@ -2969,18 +2681,18 @@ if nav == "📊 Dashboard":
             text="VALOR_FMT",
             labels={"MES_LABEL": "Mês", "VALOR": "Valor (R$)"},
             category_orders={"MES_LABEL": ordem_x},
-            color_discrete_map={"Compras realizadas": "#f97316", "Reposição de referência": "#60a5fa"},
+            color_discrete_map={"Compras realizadas": "#B96343", "Reposição de referência": "#547A86"},
         )
-        fig_rep.update_traces(textposition="inside", texttemplate="<b>%{text}</b>", insidetextanchor="middle", textfont_size=12)
+        fig_rep.update_traces(textposition="inside", texttemplate="<b>%{text}</b>", insidetextanchor="middle", textfont_size=12, textfont_color="#FFFFFF")
         fig_rep.update_layout(
             height=350, yaxis_title="R$", xaxis_title="", bargap=0.24, bargroupgap=0.10,
-            uniformtext_minsize=9, uniformtext_mode="hide", plot_bgcolor="#050505", paper_bgcolor="#050505",
-            font=dict(family="system-ui, -apple-system, 'Segoe UI', sans-serif", color="#e5e5e5"),
-            legend_title_text="", margin=dict(l=10, r=10, t=10, b=10),
+            uniformtext_minsize=9, uniformtext_mode="hide", plot_bgcolor="#FFFFFF", paper_bgcolor="#FFFFFF",
+            font=dict(family="system-ui, -apple-system, 'Segoe UI', sans-serif", color="#18373D"),
+            legend_title_text="", legend=dict(orientation="h", y=1.12, x=0), margin=dict(l=10, r=10, t=42, b=14),
         )
         fig_rep.update_xaxes(showgrid=False)
-        fig_rep.update_yaxes(showgrid=True, gridcolor="#1f2937", zeroline=False)
-        st.plotly_chart(fig_rep, use_container_width=True)
+        fig_rep.update_yaxes(showgrid=True, gridcolor="#DCE5DF", zeroline=False)
+        st.plotly_chart(fig_rep, use_container_width=True, theme=None, config={"displayModeBar": False})
 
         # Leitura rápida do mês mais recente exibido.
         if not resumo_mes.empty:
@@ -2992,7 +2704,7 @@ if nav == "📊 Dashboard":
                 cobertura_pct = (compras_ult / repos_ult) * 100
                 leitura = "acima" if diferenca_ult > 0 else "abaixo" if diferenca_ult < 0 else "em linha"
                 st.caption(
-                    f"No mês mais recente, você comprou {format_reais(compras_ult)} para uma reposição de referência de "
+                    f"No último mês exibido, você comprou {format_reais(compras_ult)} para uma reposição de referência de "
                     f"{format_reais(repos_ult)} — {leitura} em {format_reais(abs(diferenca_ult))} "
                     f"({cobertura_pct:.0f}% da referência)."
                 )
@@ -3149,8 +2861,6 @@ if nav == "📊 Dashboard":
 
     st.markdown("---")
 
-    st.markdown("---")
-
     # Vendas detalhadas + explicação FIFO
     st.markdown(
         """
@@ -3180,15 +2890,11 @@ if nav == "📊 Dashboard":
         # DATA -> datetime antes de qualquer .dt
         df_sales = ensure_datetime_series(df_sales, 'DATA')
 
-        # puxa o emoji/legenda do histórico completo usando chaves estáveis da linha
-        _cols_merge = [c for c in ['DATA', 'PRODUTO', 'QTD', 'VALOR_TOTAL', 'STATUS', 'CLIENTE'] if c in df_sales.columns and c in df_sales_full.columns]
-        _cols_giro = _cols_merge + [c for c in ['DIAS_PARADO_ANTES_VENDA', 'EMOJI_GIRO_PARADO', 'GIRO_PARADO_LABEL'] if c in df_sales_full.columns]
-        if _cols_merge:
-            df_sales = df_sales.merge(
-                df_sales_full[_cols_giro],
-                on=_cols_merge,
-                how='left'
-            )
+        # O índice identifica uma venda individual. Evita multiplicar linhas
+        # quando o mesmo cliente compra o mesmo produto no mesmo dia e valor.
+        _cols_giro = [c for c in ['DIAS_PARADO_ANTES_VENDA', 'EMOJI_GIRO_PARADO', 'GIRO_PARADO_LABEL'] if c in df_sales_full.columns]
+        if _cols_giro and df_sales_full.index.is_unique:
+            df_sales = df_sales.join(df_sales_full[_cols_giro], how="left")
         else:
             df_sales = enriquecer_vendas_com_giro_parado(df_sales, df_compras)
 
@@ -3225,7 +2931,26 @@ if nav == "📊 Dashboard":
         df_sales['LUCRO_FMT'] = df_sales['LUCRO'].map(format_reais)
         df_sales['CUSTO_UNIT_FIFO_FMT'] = df_sales['CUSTO_UNIT_FIFO'].map(format_reais)
 
-        df_sales = df_sales.sort_values('DATA', ascending=False).head(220)
+        a,b,c = st.columns([2.4,1.5,1])
+        with a:
+            busca_venda = st.text_input("Buscar produto ou cliente",placeholder="Digite para filtrar as vendas",key="vendas_busca")
+        with b:
+            status_venda = st.selectbox("Status da venda",["Todos"]+sorted(df_sales["STATUS"].dropna().astype(str).unique().tolist()),key="vendas_status")
+        with c:
+            limite_vendas = st.selectbox("Linhas na tabela",[25,50,100,220],index=1,key="vendas_limite")
+        if busca_venda.strip():
+            termo = normalize_name(busca_venda)
+            df_sales = df_sales.loc[
+                df_sales["PRODUTO"].map(lambda x:termo in normalize_name(x))
+                | df_sales["CLIENTE"].map(lambda x:termo in normalize_name(x if pd.notna(x) else ""))
+            ]
+        if status_venda != "Todos":
+            df_sales = df_sales.loc[df_sales["STATUS"].astype(str).eq(status_venda)]
+        df_sales = df_sales.sort_values("DATA", ascending=False)
+        export_cols = [c for c in ["DATA","PRODUTO","CLIENTE","STATUS","QTD","ESTOQUE_ATUAL","CUSTO_TOTAL","VALOR_TOTAL","LUCRO","RESTANTE"] if c in df_sales.columns]
+        st.download_button("Exportar vendas filtradas",data=csv_loja(df_sales[export_cols]),file_name="kelvin_vendas.csv",mime="text/csv",key="baixar_vendas")
+        st.caption(f"{len(df_sales)} vendas encontradas. A tabela exibe até {limite_vendas}; o CSV contém todas as filtradas.")
+        df_sales = df_sales.head(limite_vendas)
 
         st.markdown(
             f"""
@@ -3279,6 +3004,10 @@ if nav == "📊 Dashboard":
         st.info("Nenhuma venda no período selecionado.")
 
 
+elif nav == "📦 Inventário":
+    render_inventario(df_compras, df_vendas, df_estoque, df_lotes_fifo, catalogo)
+
+
 elif nav == "💵 Fiados / Não faturados":
     st.markdown(
         """
@@ -3288,7 +3017,8 @@ elif nav == "💵 Fiados / Não faturados":
         unsafe_allow_html=True,
     )
 
-    DIAS_PARA_CONSIDERAR_ATRASO = 30
+    DIAS_PARA_CONSIDERAR_ATRASO = st.number_input("Prazo de referência (dias)",min_value=1,max_value=365,value=30,step=1,key="fiados_prazo")
+    st.caption("A referência conta dias desde a venda; não representa vencimento contratual, pois a planilha não contém datas de vencimento.")
 
     df_receber = normalize_sales_like(df_fifo).copy()
     df_receber = ensure_datetime_series(df_receber, "DATA")
@@ -3313,7 +3043,7 @@ elif nav == "💵 Fiados / Não faturados":
         df_receber["DIAS_EM_ABERTO"] = (hoje - df_receber["DATA"].dt.normalize()).dt.days
         df_receber["DIAS_EM_ABERTO"] = df_receber["DIAS_EM_ABERTO"].fillna(0).clip(lower=0).astype(int)
         df_receber["DIAS_ATRASO_REAL"] = (df_receber["DIAS_EM_ABERTO"] - DIAS_PARA_CONSIDERAR_ATRASO).clip(lower=0).astype(int)
-        df_receber["CLIENTE_VIEW"] = df_receber["CLIENTE"].astype(str).str.strip()
+        df_receber["CLIENTE_VIEW"] = df_receber["CLIENTE"].fillna("").astype(str).str.strip()
         df_receber.loc[df_receber["CLIENTE_VIEW"].eq(""), "CLIENTE_VIEW"] = "SEM CLIENTE"
 
         df_receber["SALDO_A_RECEBER"] = df_receber.apply(calcular_saldo_a_receber, axis=1).astype(float)
@@ -3364,7 +3094,7 @@ elif nav == "💵 Fiados / Não faturados":
         else:
             cliente_critico = clientes_atrasados.sort_values(["ATRASO_REAL", "PRECO_VENDA"], ascending=[False, False]).iloc[0]
             cliente_critico_nome = str(cliente_critico["CLIENTE_VIEW"])
-            cliente_critico_info = f"{int(cliente_critico['ATRASO_REAL'])} dias de atraso real • {format_reais(float(cliente_critico['A_RECEBER']))} em aberto"
+            cliente_critico_info = f"{int(cliente_critico['ATRASO_REAL'])} dias acima do prazo de referência • {format_reais(float(cliente_critico['A_RECEBER']))} em aberto"
 
         st.markdown(
             f"""
@@ -3403,7 +3133,7 @@ elif nav == "💵 Fiados / Não faturados":
     <div class="kpi-pill">Saldo {format_reais(float(maior_devedor['A_RECEBER']))} • já pagou {format_reais(float(maior_devedor['JA_PAGO']))}</div>
   </div>
   <div class="kpi-card">
-    <div class="kpi-label">Cliente mais atrasado</div>
+    <div class="kpi-label">Cliente mais antigo acima do prazo</div>
     <div class="kpi-value" style="font-size:20px;line-height:1.15;">{_safe(cliente_critico_nome)}</div>
     <div class="kpi-pill">{_safe(cliente_critico_info)}</div>
   </div>
@@ -3424,20 +3154,30 @@ elif nav == "💵 Fiados / Não faturados":
             "LUCRO_PREVISTO": "LUCRO FINAL",
             "LUCRO_A_RECEBER": "LUCRO DO SALDO",
             "DIAS_EM_ABERTO": "DIAS EM ABERTO",
-            "ATRASO_REAL": "ATRASO REAL",
+            "ATRASO_REAL": "DIAS ALÉM DO PRAZO",
         })
         for col in ["PREÇO VENDA", "JÁ PAGO", "A RECEBER", "CUSTO TOTAL", "CUSTO DO SALDO", "LUCRO FINAL", "LUCRO DO SALDO"]:
             resumo_fmt[col] = resumo_fmt[col].map(format_reais)
         resumo_fmt["MARGEM"] = resumo_fmt["MARGEM"].apply(lambda x: f"{float(x):.1f}%")
         resumo_fmt["ITENS"] = resumo_fmt["ITENS"].apply(lambda x: int(round(float(x))) if pd.notna(x) else 0)
         st.dataframe(
-            resumo_fmt[["CLIENTE", "VENDAS", "ITENS", "PREÇO VENDA", "JÁ PAGO", "A RECEBER", "CUSTO TOTAL", "LUCRO FINAL", "DIAS EM ABERTO", "ATRASO REAL"]],
+            resumo_fmt[["CLIENTE", "VENDAS", "ITENS", "PREÇO VENDA", "JÁ PAGO", "A RECEBER", "CUSTO TOTAL", "LUCRO FINAL", "DIAS EM ABERTO", "DIAS ALÉM DO PRAZO"]],
             use_container_width=True,
             hide_index=True,
         )
 
-        st.markdown("<div class='section-title'>📋 Vendas fiadas</div>", unsafe_allow_html=True)
-        df_view = df_receber.sort_values(["DIAS_ATRASO_REAL", "DIAS_EM_ABERTO", "SALDO_A_RECEBER"], ascending=[False, False, False]).copy()
+        st.markdown("<div class='section-title'>Vendas fiadas</div>", unsafe_allow_html=True)
+        a,b = st.columns([2,1])
+        with a:
+            cliente_fiado = st.selectbox("Cliente",["Todos"]+sorted(df_receber["CLIENTE_VIEW"].unique().tolist()),key="fiados_cliente")
+        with b:
+            apenas_acima = st.checkbox("Somente acima do prazo",value=False,key="fiados_somente_acima")
+        df_visual = df_receber.copy()
+        if cliente_fiado != "Todos":
+            df_visual = df_visual.loc[df_visual["CLIENTE_VIEW"].eq(cliente_fiado)]
+        if apenas_acima:
+            df_visual = df_visual.loc[df_visual["DIAS_ATRASO_REAL"].gt(0)]
+        df_view = df_visual.sort_values(["DIAS_ATRASO_REAL", "DIAS_EM_ABERTO", "SALDO_A_RECEBER"], ascending=[False, False, False]).copy()
         df_view["DATA"] = df_view["DATA"].dt.strftime("%d/%m/%Y").fillna("")
         df_view["PREÇO VENDA"] = df_view["VALOR_TOTAL"].map(format_reais)
         df_view["JÁ PAGO"] = df_view["VALOR_JA_PAGO"].map(format_reais)
@@ -3445,13 +3185,13 @@ elif nav == "💵 Fiados / Não faturados":
         df_view["CUSTO"] = df_view["CUSTO_TOTAL"].map(format_reais)
         df_view["LUCRO FINAL"] = df_view["LUCRO"].map(format_reais)
         df_view["QTD"] = df_view["QTD"].apply(lambda x: int(round(float(x))) if pd.notna(x) else 0)
-        df_view = df_view.rename(columns={"DIAS_EM_ABERTO": "DIAS EM ABERTO", "DIAS_ATRASO_REAL": "ATRASO REAL"})
-        cols = ["DATA", "CLIENTE", "PRODUTO", "QTD", "PREÇO VENDA", "JÁ PAGO", "A RECEBER", "CUSTO", "LUCRO FINAL", "DIAS EM ABERTO", "ATRASO REAL", "STATUS"]
+        df_view = df_view.rename(columns={"DIAS_EM_ABERTO": "DIAS EM ABERTO", "DIAS_ATRASO_REAL": "DIAS ALÉM DO PRAZO"})
+        cols = ["DATA", "CLIENTE", "PRODUTO", "QTD", "PREÇO VENDA", "JÁ PAGO", "A RECEBER", "CUSTO", "LUCRO FINAL", "DIAS EM ABERTO", "DIAS ALÉM DO PRAZO", "STATUS"]
         cols = [c for c in cols if c in df_view.columns]
         st.dataframe(df_view[cols].head(300), use_container_width=True, hide_index=True)
 
-        csv_cols = [c for c in ["DATA", "CLIENTE", "PRODUTO", "QTD", "VALOR_TOTAL", "VALOR_JA_PAGO", "SALDO_A_RECEBER", "CUSTO_TOTAL", "LUCRO", "DIAS EM ABERTO", "ATRASO REAL", "STATUS", "RESTANTE"] if c in df_view.columns]
-        csv = df_view[csv_cols].to_csv(index=False, sep=";").encode("utf-8-sig")
+        csv_cols = [c for c in ["DATA", "CLIENTE", "PRODUTO", "QTD", "VALOR_TOTAL", "VALOR_JA_PAGO", "SALDO_A_RECEBER", "CUSTO_TOTAL", "LUCRO", "DIAS EM ABERTO", "DIAS ALÉM DO PRAZO", "STATUS", "RESTANTE"] if c in df_view.columns]
+        csv = csv_loja(df_view[csv_cols])
         st.download_button(
             "⬇️ Baixar fiados em CSV",
             data=csv,
@@ -3480,7 +3220,7 @@ elif nav == "🔎 Pesquisa de produto":
         produtos_estoque = df_estoque["PRODUTO"].unique().tolist() if not df_estoque.empty else []
         produtos_vendas = df_fifo["PRODUTO"].unique().tolist() if not df_fifo.empty else []
         produtos_compras = df_compras["PRODUTO"].dropna().astype(str).unique().tolist() if "PRODUTO" in df_compras.columns else []
-        todos_produtos = sorted(set(produtos_estoque) | set(produtos_vendas) | set(produtos_compras))
+        todos_produtos = sorted(set(produtos_estoque) | set(produtos_vendas) | set(produtos_compras) | set(catalogo))
 
         busca_inicial = ""
         if st.session_state.get("produto_pesquisa"):
@@ -4037,7 +3777,9 @@ Passe o mouse nos ícones de atenção para entender cada parte sem poluir a tel
 
         total_para_comprar = int(view["QTD_RECOMENDADA"].fillna(0).sum()) if not view.empty else 0
         produtos_criticos = int((view["ACAO"].isin(["Comprar já"])).sum()) if not view.empty else 0
-        capital_estimado = float((view["QTD_RECOMENDADA"].fillna(0) * view["CUSTO_MEDIO_FIFO"].fillna(0)).sum()) if not view.empty else 0.0
+        lista_compra = lista_reposicao_exportavel(view,df_compras)
+        sem_custo = int(lista_compra["CUSTO_REFERENCIA"].isna().sum())
+        capital_estimado = float(lista_compra["CAPITAL_ESTIMADO"].sum(skipna=True))
         itens_teste = int((view["ACAO"] == "Teste leve").sum()) if not view.empty else 0
         capital_parado_medio = int(view["CAPITAL_PARADO_DIAS"].clip(lower=0).mean()) if not view.empty else 0
 
@@ -4063,7 +3805,7 @@ Passe o mouse nos ícones de atenção para entender cada parte sem poluir a tel
 <div class="kpi-card">
   <div class="kpi-label">Capital estimado</div>
   <div class="kpi-value">{format_reais(capital_estimado)}</div>
-  <div class="kpi-pill">Baseado no custo FIFO atual</div>
+  <div class="kpi-pill">Último custo entregue ou FIFO. {sem_custo} item(ns) sem custo de referência.</div>
 </div>
 """, unsafe_allow_html=True)
         with k4:
@@ -4083,6 +3825,10 @@ Passe o mouse nos ícones de atenção para entender cada parte sem poluir a tel
 </div>
 """, unsafe_allow_html=True)
 
+        if not lista_compra.empty:
+            if sem_custo:
+                st.warning(f"Capital parcial: {sem_custo} item(ns) recomendado(s) sem custo confiável. Confira o preço com o fornecedor.")
+            st.download_button("Exportar lista de compras sugeridas",data=csv_loja(lista_compra),file_name="kelvin_reposicao.csv",mime="text/csv",key="baixar_reposicao")
         top_repor = view.head(18).copy()
         st.markdown("---")
         st.markdown(
@@ -4253,8 +3999,13 @@ Visão das compras da loja por mês, com foco no que realmente importa para o ca
     else:
         dfc["DATA"] = pd.to_datetime(dfc["DATA"], errors="coerce", dayfirst=True)
 
-        if "STATUS" in dfc.columns:
-            dfc = dfc[dfc["STATUS"].astype(str).str.upper() == "ENTREGUE"].copy()
+        dfc["STATUS"] = dfc["STATUS"].fillna("").astype(str).str.strip().str.upper()
+        status_opcoes = ["Todas"] + sorted(stt for stt in dfc["STATUS"].unique().tolist() if stt)
+        status_compra = st.selectbox("Situação das compras", status_opcoes, index=status_opcoes.index("ENTREGUE") if "ENTREGUE" in status_opcoes else 0, key="compras_status")
+        if status_compra != "Todas":
+            dfc = dfc.loc[dfc["STATUS"].eq(status_compra)].copy()
+        if status_compra != "ENTREGUE":
+            st.caption("Os valores exibidos são dos lançamentos selecionados. Apenas compras ENTREGUES entram no estoque e no FIFO.")
 
         if "QUANTIDADE" in dfc.columns:
             dfc["QUANTIDADE"] = dfc["QUANTIDADE"].apply(parse_money).astype(float)
@@ -4438,6 +4189,14 @@ Cada lançamento com data, produto, quantidade e custo — e o estoque atual do 
                 cols_comp += ["QUANTIDADE", "CUSTO_UNIT_FMT", "CUSTO_TOTAL_FMT", "ESTOQUE_ATUAL", "MES_ANO"]
                 cols_comp = [c for c in cols_comp if c in dfc_view.columns]
 
+                busca_compra = st.text_input("Filtrar compras por produto",placeholder="Digite parte do nome",key="compras_busca")
+                if busca_compra.strip():
+                    termo_compra = normalize_name(busca_compra)
+                    dfc_view = dfc_view.loc[dfc_view["PRODUTO"].map(lambda x:termo_compra in normalize_name(x))]
+                dfc_view = dfc_view.sort_values("DATA",ascending=False,kind="stable")
+                col_export = [x for x in ["DATA","PRODUTO","STATUS","QUANTIDADE","CUSTO UNITÁRIO","CUSTO_TOTAL","ESTOQUE_ATUAL","OBSERVAÇÃO"] if x in dfc_view.columns]
+                st.download_button("Exportar compras filtradas",data=csv_loja(dfc_view[col_export]),file_name="kelvin_compras.csv",mime="text/csv",key="baixar_compras")
+                tamanho_compra = st.selectbox("Linhas na tabela",[25,50,100,200],index=1,key="compras_limite")
                 dfc_compact = (
                     dfc_view[cols_comp]
                     .rename(
@@ -4452,11 +4211,11 @@ Cada lançamento com data, produto, quantidade e custo — e o estoque atual do 
                             "MES_ANO": "Mês/ano",
                         }
                     )
-                    .sort_values("Data", ascending=False)
+                    # Ordem pela data real já aplicada antes de formatar.
                 )
                 headers = ["Data", "Produto", "Status", "Qtd", "Custo unitário", "Custo total", "Estoque atual", "Mês/ano", "Abrir"]
                 rows = []
-                for _, r in dfc_compact.head(200).iterrows():
+                for _, r in dfc_compact.head(tamanho_compra).iterrows():
                     prod = r.get("Produto", "")
                     rows.append(
                         "<tr>"
@@ -4472,6 +4231,6 @@ Cada lançamento com data, produto, quantidade e custo — e o estoque atual do 
                         + "</tr>"
                     )
                 st.markdown(_render_compact_table(rows, headers), unsafe_allow_html=True)
-                st.caption("Mostrando até 200 compras mais recentes nesta tabela compacta.")
+                st.caption(f"{len(dfc_compact)} compras encontradas; exibindo até {tamanho_compra}. O CSV contém todas as filtradas.")
 
 
