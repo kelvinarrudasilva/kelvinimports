@@ -915,129 +915,273 @@ def normalize_sales_like(df: pd.DataFrame):
     return df
 
 
+# --------------------------------------------------
+# LEITURA DO GOOGLE SHEETS — compatível com os cabeçalhos
+# antigos e com a planilha KELVIN IMPORTS / Gestão da Loja
+# --------------------------------------------------
 def _norm_col(c):
-    """Normaliza cabeçalho da planilha sem deixar None/vazio virar NAN."""
+    """Normaliza rótulos sem transformar células vazias em cabeçalhos."""
     if pd.isna(c):
         return ""
     s = str(c).strip().upper()
-    if s in ("", "NAN", "NONE"):
+    return "" if s in ("", "NAN", "NONE", "NAT") else s
+
+
+def _chave_cabecalho(c):
+    """Uma mesma chave para QTD., qtd, espaços, sublinhados e acentos."""
+    s = unicodedata.normalize("NFKD", _norm_col(c))
+    s = "".join(ch for ch in s if not unicodedata.combining(ch))
+    return re.sub(r"[^A-Z0-9]+", " ", s).strip()
+
+
+_ALIASES_COMUNS = {
+    "DATA": ("DATA", "DIA", "DATA COMPRA", "DATA DA COMPRA", "DATA VENDA", "DATA DA VENDA"),
+    "PRODUTO": ("PRODUTO", "ITEM", "DESCRIÇÃO", "DESCRICAO", "NOME DO PRODUTO"),
+    "STATUS": ("STATUS", "SITUAÇÃO", "SITUACAO"),
+    "OBSERVAÇÃO": ("OBS", "OBSERVACAO", "OBSERVAÇÃO", "OBSERVAÇÕES", "OBSERVACOES"),
+}
+
+_ALIASES_ABAS = {
+    "COMPRAS": {
+        "QUANTIDADE": ("QUANTIDADE", "QUANT", "QTD", "QTD.", "QTDE", "QNT", "QTY", "QUANTIDADE COMPRADA"),
+        "CUSTO UNITÁRIO": (
+            "CUSTO UNITÁRIO", "CUSTO UNITARIO", "CUSTO UNIT", "CUSTO UNIT.",
+            "CUSTO POR UNIDADE", "CUSTO UNITÁRIO (R$)", "VALOR UNITÁRIO",
+            "VALOR UNITARIO", "VALOR UNIT.", "PREÇO UNITÁRIO", "PRECO UNITARIO",
+            "COLUNA1", "COLUNA_1", "COLUNA 1",
+        ),
+        "CUSTO TOTAL": ("CUSTO TOTAL", "CUSTO TOTAL (R$)", "VALOR TOTAL", "TOTAL DA COMPRA"),
+    },
+    "VENDAS": {
+        "QTD": ("QTD", "QTD.", "QUANT", "QUANTIDADE", "QTDE", "QNT", "QTY", "QUANTIDADE VENDIDA"),
+        "VALOR VENDA": (
+            "VALOR VENDA", "VALOR DA VENDA", "VALOR UNIT.", "VALOR UNIT",
+            "VALOR UNITÁRIO", "VALOR UNITARIO", "PREÇO UNITÁRIO", "PRECO UNITARIO",
+            "PREÇO DE VENDA", "PRECO DE VENDA", "PREÇO VENDA", "VALOR VENDA (R$)",
+        ),
+        "VALOR TOTAL": ("VALOR TOTAL", "VALOR TOTAL (R$)", "TOTAL DA VENDA", "TOTAL VENDA"),
+        "MEDIA CUSTO UNITARIO": ("MEDIA CUSTO UNITARIO", "MÉDIA CUSTO UNITÁRIO", "CUSTO MÉDIO", "CUSTO MEDIO"),
+        "LUCRO TOTAL": ("LUCRO TOTAL", "LUCRO BRUTO", "LUCRO"),
+        "MARKUP": ("MARKUP", "MAKEUP"),
+        "% DE LUCRO SOBRE CUSTO": ("% DE LUCRO SOBRE CUSTO", "LUCRO / CUSTO", "LUCRO SOBRE CUSTO (%)"),
+        "CLIENTE": ("CLIENTE", "NOME", "COMPRADOR"),
+        "RESTANTE": ("RESTANTE", "VALOR RESTANTE", "SALDO RESTANTE", "SALDO A RECEBER", "RESTA"),
+    },
+}
+
+
+def _canonizar_cabecalho(c, aba):
+    """Traduz o nome visível para o nome interno exigido pelo FIFO."""
+    chave = _chave_cabecalho(c)
+    if not chave:
         return ""
-    return s
+    tabela = {**_ALIASES_COMUNS, **_ALIASES_ABAS.get(aba, {})}
+    for destino, nomes in tabela.items():
+        if chave in {_chave_cabecalho(v) for v in (destino, *nomes)}:
+            return destino
+    return _norm_col(c)
 
 
-def detectar_linha_cabecalho(df_raw: pd.DataFrame, must_have):
-    """Acha a linha do cabeçalho mesmo quando a coluna DATA está vazia.
-
-    Na sua aba VENDAS, a célula do cabeçalho da DATA está em branco,
-    mas a linha correta tem PRODUTO, QTD, VALOR TOTAL, STATUS e CLIENTE.
-    A versão antiga exigia a palavra DATA e caía para a linha 0, onde só existe
-    o título "VENDAS"; por isso todas as colunas viravam NAN.
-    """
-    max_linhas = min(200, len(df_raw))
-    for i in range(max_linhas):
-        cols = [_norm_col(x) for x in df_raw.iloc[i].tolist()]
-        linha = " ".join([c for c in cols if c])
-        if all(pal in linha for pal in must_have):
+def detectar_linha_cabecalho(df_raw: pd.DataFrame, aba):
+    """Reconhece colunas reais, não apenas palavras em títulos ou instruções."""
+    aba = aba.strip().upper()
+    for i in range(min(200, len(df_raw))):
+        cols = {_canonizar_cabecalho(c, aba) for c in df_raw.iloc[i].tolist()}
+        if aba == "COMPRAS":
+            if {"DATA", "PRODUTO", "STATUS", "QUANTIDADE"}.issubset(cols) and (
+                {"CUSTO UNITÁRIO", "CUSTO TOTAL"} & cols
+            ):
+                return i
+        elif aba == "VENDAS":
+            # A planilha antiga deixava o rótulo de DATA vazio.
+            if {"PRODUTO", "STATUS", "QTD"}.issubset(cols) and (
+                {"VALOR TOTAL", "VALOR VENDA"} & cols
+            ):
+                return i
+        elif "PRODUTO" in cols:
             return i
     return None
 
 
+def _vazio_serie(s):
+    return s.isna() | s.astype(str).str.strip().str.lower().isin(["", "nan", "none", "nat"])
+
+
+def _numero_planilha(valor):
+    """Diferencia número inválido de zero verdadeiro (inclusive venda grátis)."""
+    if pd.isna(valor):
+        return np.nan
+    if isinstance(valor, (int, float, np.integer, np.floating)):
+        return float(valor) if np.isfinite(valor) else np.nan
+    s = re.sub(r"[\s\u00a0]+", "", str(valor)).replace("R$", "").replace("r$", "")
+    if not s:
+        return np.nan
+    if s.startswith("(") and s.endswith(")"):
+        s = "-" + s[1:-1]
+    if "." in s and "," in s:
+        # A última pontuação é o separador decimal (BR ou EN).
+        if s.rfind(",") > s.rfind("."):
+            s = s.replace(".", "").replace(",", ".")
+        else:
+            s = s.replace(",", "")
+    elif "," in s:
+        s = s.replace(",", ".")
+    try:
+        n = float(s)
+        return n if np.isfinite(n) else np.nan
+    except (TypeError, ValueError):
+        return np.nan
+
+
+def _data_planilha(valor):
+    """Aceita datas do XLSX, texto brasileiro e números seriais do Excel."""
+    if pd.isna(valor):
+        return pd.NaT
+    if isinstance(valor, (int, float, np.integer, np.floating)):
+        if 20000 <= valor <= 100000:
+            return pd.to_datetime(valor, unit="D", origin="1899-12-30", errors="coerce")
+        return pd.NaT
+    if isinstance(valor, str):
+        valor = valor.strip()
+        if not valor:
+            return pd.NaT
+        # Aceita a grafia incompleta DDMM/AAAA que existe no histórico
+        # (por exemplo, 0611/2026 é 06/11/2026).
+        compacta = re.fullmatch(r"(\d{2})(\d{2})[/-](\d{4})", valor)
+        if compacta:
+            dia, mes, ano = compacta.groups()
+            valor = f"{dia}/{mes}/{ano}"
+        if re.fullmatch(r"\d{4}-\d{2}-\d{2}(?:[ T].*)?", valor):
+            return pd.to_datetime(valor, errors="coerce", yearfirst=True)
+    return pd.to_datetime(valor, errors="coerce", dayfirst=True)
+
+
+def _ler_aba(xls, nome_aba):
+    # Tolera maiúsculas/minúsculas e espaços no nome da guia, mantendo
+    # a leitura por nome (a nova aba PAINEL não interfere).
+    alvo = _chave_cabecalho(nome_aba)
+    nome_real = next((n for n in xls.sheet_names if _chave_cabecalho(n) == alvo), None)
+    if nome_real is None:
+        st.error(f"Não encontrei a aba {nome_aba}. Abas disponíveis: {', '.join(xls.sheet_names)}.")
+        st.stop()
+    return pd.read_excel(xls, sheet_name=nome_real, header=None)
+
+
 def limpar_aba(xls, nome_aba):
-    df_raw = pd.read_excel(xls, sheet_name=nome_aba, header=None)
     aba = nome_aba.upper().strip()
-
-    if aba == "COMPRAS":
-        # COMPRAS tem DATA escrita no cabeçalho.
-        must_have = ["DATA", "PRODUTO", "STATUS", "QUANT", "CUSTO"]
-    elif aba == "VENDAS":
-        # Na sua planilha, a célula da DATA na linha de cabeçalho está em branco.
-        # Então NÃO podemos exigir DATA para encontrar a linha correta.
-        must_have = ["PRODUTO", "QTD", "VALOR", "STATUS", "CLIENTE"]
-    else:
-        must_have = ["PRODUTO"]
-
-    linha_header = detectar_linha_cabecalho(df_raw, must_have)
+    df_raw = _ler_aba(xls, nome_aba)
+    linha_header = detectar_linha_cabecalho(df_raw, aba)
     if linha_header is None:
-        st.error(f"Não encontrei o cabeçalho da aba {nome_aba}. Verifique se a linha contém: {must_have}")
+        esperado = (
+            "DATA, PRODUTO, STATUS, QTD./QUANTIDADE e CUSTO UNITÁRIO ou CUSTO TOTAL"
+            if aba == "COMPRAS" else
+            "PRODUTO, STATUS, QTD./QUANTIDADE e VALOR TOTAL ou VALOR UNIT."
+        )
+        st.error(f"Não encontrei o cabeçalho da aba {nome_aba}. Campos esperados: {esperado}.")
         st.stop()
 
-    cabecalho = [_norm_col(c) for c in df_raw.iloc[linha_header].tolist()]
+    cabecalho = [_canonizar_cabecalho(c, aba) for c in df_raw.iloc[linha_header].tolist()]
+    dados = df_raw.iloc[linha_header + 1:].copy()
 
-    # Correção específica do seu arquivo: em VENDAS, a primeira coluna útil
-    # antes de PRODUTO é a DATA, mas o cabeçalho está vazio.
-    if aba == "VENDAS" and "PRODUTO" in cabecalho:
+    # Corrige somente a antiga VENDAS que não tinha título de DATA.
+    # Se DATA já existe (novo layout), jamais atribuímos DATA à coluna de margem.
+    if aba == "VENDAS" and "DATA" not in cabecalho and "PRODUTO" in cabecalho:
         idx_produto = cabecalho.index("PRODUTO")
         for j in range(idx_produto - 1, -1, -1):
-            if cabecalho[j] == "":
+            if not cabecalho[j] and dados.iloc[:, j].map(_data_planilha).notna().any():
                 cabecalho[j] = "DATA"
                 break
+        # Compatibilidade com abas vazias que já têm a posição reservada.
+        if "DATA" not in cabecalho and idx_produto > 0 and not cabecalho[idx_produto - 1]:
+            cabecalho[idx_produto - 1] = "DATA"
 
-    # Remove colunas totalmente vazias antes de aplicar os nomes.
-    df = df_raw.iloc[linha_header + 1 :].copy()
-    keep = ~df.isna().all(axis=0)
-    df = df.loc[:, keep]
-    cabecalho = [c for c, k in zip(cabecalho, keep.tolist()) if k]
-
-    # Evita nomes vazios/duplicados no pandas.
-    vistos = {}
-    nomes = []
-    for pos, c in enumerate(cabecalho):
-        if not c:
-            c = f"COLUNA_{pos+1}"
-        if c in vistos:
-            vistos[c] += 1
-            c = f"{c}_{vistos[c]}"
+    # Conserva campos com cabeçalho, ainda que todos os valores estejam vazios.
+    # Descarta só margens/colunas decorativas sem título. Aliases duplicados
+    # podem completar valores vazios, mas não sobrescrevem o primeiro valor.
+    colunas = {}
+    for pos, nome in enumerate(cabecalho):
+        if not nome:
+            continue
+        serie = dados.iloc[:, pos].copy()
+        if nome in colunas:
+            colunas[nome] = colunas[nome].where(~_vazio_serie(colunas[nome]), serie)
         else:
-            vistos[c] = 1
-        nomes.append(c)
+            colunas[nome] = serie
+    df = pd.DataFrame(colunas).dropna(how="all")
+    if "DATA" not in df.columns:
+        st.error(f"A aba {nome_aba} não contém uma coluna de DATA identificável.")
+        st.stop()
 
-    df.columns = nomes
-    df = df.dropna(how="all").reset_index(drop=True)
+    # Linhas decorativas, linhas reservadas e anotações sem produto não são
+    # transações. Mantém o índice original temporariamente para diagnosticar.
+    df = df.loc[~_vazio_serie(df["PRODUTO"])].copy()
+    df["PRODUTO"] = df["PRODUTO"].astype(str).str.strip()
+    df["DATA"] = df["DATA"].map(_data_planilha)
+    df["STATUS"] = df["STATUS"].fillna("").astype(str).str.strip().str.upper()
+    df["STATUS"] = df["STATUS"].replace({"NAO FATURADO": "NÃO FATURADO"})
 
-    # --------------------------------------------------
-    # COMPATIBILIDADE COM A ABA COMPRAS
-    # Na planilha TESTE.xlsx, a coluna chamada "Coluna1" contém
-    # o custo unitário (ex.: quantidade 9 x custo 25 = total 225).
-    # O restante do aplicativo utiliza o nome padronizado
-    # "CUSTO UNITÁRIO". Fazemos a conversão aqui para que todas
-    # as telas e o cálculo FIFO recebam a coluna esperada.
-    # --------------------------------------------------
-    if aba == "COMPRAS" and "CUSTO UNITÁRIO" not in df.columns:
-        aliases_custo_unitario = [
-            "COLUNA1",
-            "COLUNA_1",
-            "CUSTO UNITARIO",
-            "VALOR UNITÁRIO",
-            "VALOR UNITARIO",
-            "PREÇO UNITÁRIO",
-            "PRECO UNITARIO",
-            "CUSTO UNIT",
-        ]
-
-        coluna_custo = next(
-            (col for col in aliases_custo_unitario if col in df.columns),
-            None,
+    if aba == "COMPRAS":
+        df["QUANTIDADE"] = df["QUANTIDADE"].map(_numero_planilha)
+        if "CUSTO UNITÁRIO" not in df.columns:
+            df["CUSTO UNITÁRIO"] = np.nan
+        else:
+            df["CUSTO UNITÁRIO"] = df["CUSTO UNITÁRIO"].map(_numero_planilha)
+        # Quando o Google exporta um valor em branco ou o histórico contém
+        # apenas CUSTO TOTAL, recupera o custo unitário sem confundir os dois.
+        if "CUSTO TOTAL" in df.columns:
+            total = df["CUSTO TOTAL"].map(_numero_planilha)
+            faltante = total / df["QUANTIDADE"].where(df["QUANTIDADE"] > 0)
+            df["CUSTO UNITÁRIO"] = df["CUSTO UNITÁRIO"].fillna(faltante)
+        df["CUSTO TOTAL"] = df["QUANTIDADE"] * df["CUSTO UNITÁRIO"]
+        # Uma compra entregue incompleta não deve virar estoque gratuito.
+        invalidas = (
+            df["STATUS"].eq("ENTREGUE")
+            & (df["DATA"].isna() | df["QUANTIDADE"].isna() | df["CUSTO UNITÁRIO"].isna())
         )
+    elif aba == "VENDAS":
+        df["QTD"] = df["QTD"].map(_numero_planilha)
+        if "VALOR TOTAL" not in df.columns:
+            df["VALOR TOTAL"] = np.nan
+        else:
+            df["VALOR TOTAL"] = df["VALOR TOTAL"].map(_numero_planilha)
+        # Recalcula apenas totais ausentes. Totais manuais, inclusive 0,
+        # continuam sendo a fonte de verdade (descontos e ajustes históricos).
+        if "VALOR VENDA" in df.columns:
+            unitario = df["VALOR VENDA"].map(_numero_planilha)
+            df["VALOR TOTAL"] = df["VALOR TOTAL"].fillna(df["QTD"] * unitario)
+        for opcional in ("CLIENTE", "RESTANTE"):
+            if opcional not in df.columns:
+                df[opcional] = ""
+        invalidas = df["DATA"].isna() | df["QTD"].isna() | df["VALOR TOTAL"].isna()
+    else:
+        invalidas = pd.Series(False, index=df.index)
 
-        if coluna_custo is not None:
-            df = df.rename(columns={coluna_custo: "CUSTO UNITÁRIO"})
-        elif "CUSTO TOTAL" in df.columns and "QUANTIDADE" in df.columns:
-            quantidade = pd.to_numeric(
-                df["QUANTIDADE"].apply(parse_money), errors="coerce"
-            )
-            custo_total = df["CUSTO TOTAL"].apply(parse_money)
-            df["CUSTO UNITÁRIO"] = (
-                custo_total / quantidade.where(quantidade != 0)
-            ).fillna(0.0)
+    if invalidas.any():
+        linhas = ", ".join(str(int(i) + 1) for i in df.index[invalidas][:8])
+        st.warning(
+            f"{nome_aba}: {int(invalidas.sum())} lançamento(s) incompleto(s) "
+            f"não entraram no cálculo. Confira a(s) linha(s) {linhas} da planilha."
+        )
+        df = df.loc[~invalidas].copy()
 
-    return df
+    return df.reset_index(drop=True)
 
 
 @st.cache_data
-def carregar_dados():
-    xls = pd.ExcelFile(URL_PLANILHA)
-    df_compras = limpar_aba(xls, "COMPRAS")
-    df_vendas = limpar_aba(xls, "VENDAS")
+def carregar_dados(fonte=URL_PLANILHA):
+    # O link original continua configurado. O parâmetro também viabiliza
+    # testes locais com um XLSX, sem mudar a conexão da loja.
+    try:
+        xls = pd.ExcelFile(fonte, engine="openpyxl")
+    except Exception:
+        st.error(
+            "Não foi possível abrir a planilha. Confira se o link do Google "
+            "Planilhas permanece acessível e se a exportação XLSX está liberada."
+        )
+        st.stop()
+    with xls:
+        df_compras = limpar_aba(xls, "COMPRAS")
+        df_vendas = limpar_aba(xls, "VENDAS")
     return df_compras, df_vendas
 
 
@@ -1097,6 +1241,10 @@ def calcular_fifo(df_compras_raw: pd.DataFrame, df_vendas_raw: pd.DataFrame):
 
     vendas["QTD"] = vendas["QTD"].apply(parse_money).astype(float)
     vendas["VALOR TOTAL"] = vendas["VALOR TOTAL"].apply(parse_money).astype(float)
+
+    if vendas.empty:
+        st.warning("Nenhuma venda válida encontrada para calcular o FIFO.")
+        return pd.DataFrame(), pd.DataFrame()
 
     estoque = {}
     for _, row in compras.iterrows():
